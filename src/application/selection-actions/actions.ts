@@ -1,4 +1,5 @@
 import type {
+  BuiltInSelectionActionId,
   SelectionActionDefinition,
   SelectionActionId
 } from "@/application/selection-actions/types"
@@ -62,11 +63,26 @@ export const SELECTION_ACTIONS: SelectionActionDefinition[] = [
   }
 ]
 
-export const DEFAULT_SELECTION_ACTION_IDS: SelectionActionId[] =
+export const DEFAULT_SELECTION_ACTION_IDS: BuiltInSelectionActionId[] =
   SELECTION_ACTIONS.map((action) => action.id)
 
+/** The shipped definition for an id, or `undefined` for a user-created action. */
+export const getBuiltInSelectionAction = (
+  actionId: SelectionActionId
+): SelectionActionDefinition | undefined =>
+  SELECTION_ACTIONS.find((action) => action.id === actionId)
+
+export const isBuiltInSelectionActionId = (
+  actionId: SelectionActionId
+): actionId is BuiltInSelectionActionId =>
+  SELECTION_ACTIONS.some((action) => action.id === actionId)
+
+/**
+ * Fallback for an id with no shipped definition and no request-carried one.
+ * Only reachable from a stale stored id, so the first action is the honest
+ * answer rather than an empty instruction.
+ */
 export const getSelectionAction = (
   actionId: SelectionActionId
 ): SelectionActionDefinition =>
-  SELECTION_ACTIONS.find((action) => action.id === actionId) ??
-  SELECTION_ACTIONS[0]
+  getBuiltInSelectionAction(actionId) ?? SELECTION_ACTIONS[0]

@@ -1,5 +1,6 @@
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react"
 import { createContext, useContext } from "react"
+import type { ResolvedSelectionAction } from "@/application/selection-actions/action-registry"
 import type { ProviderModel } from "@/types"
 import type {
   SelectionActionId,
@@ -26,7 +27,12 @@ export interface SelectionOverlayView {
   mode: SelectionOverlayMode
   panelState: SelectionPanelState
   currentAction: SelectionActionId
-  enabledActionIds: SelectionActionId[]
+  /**
+   * The enabled actions in the user's order, labels and instructions resolved.
+   * The toolbar, the panel's action picker and the prompt all read this one list,
+   * so an edited or user-created action cannot mean two things.
+   */
+  selectionActions: ResolvedSelectionAction[]
   resultText: string
   originalText?: string
   errorText: string

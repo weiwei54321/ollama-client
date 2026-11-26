@@ -7,7 +7,11 @@ import {
   parseRetryAfter
 } from "@ollama-client/runtime-core/retry"
 import { z } from "zod"
-import { createAppError, isAbortError } from "@/lib/error-utils"
+import {
+  createAppError,
+  describeFailureForLog,
+  isAbortError
+} from "@/lib/error-utils"
 import { logger } from "@/lib/logger"
 import {
   classifyProviderError,
@@ -383,7 +387,14 @@ export class OllamaProvider implements LLMProvider {
       ]
     } catch (e) {
       if (!signal?.aborted) {
-        logger.error("Failed to fetch models", "OllamaProvider", { error: e })
+        logger.error(
+          `Failed to fetch models: ${describeFailureForLog(e, {
+            providerId: this.id,
+            baseUrl: this.config.baseUrl
+          })}`,
+          "OllamaProvider",
+          { error: e }
+        )
       }
       throw e
     }

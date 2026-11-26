@@ -1,5 +1,6 @@
 import type {
   AgentConversationHandoff,
+  AgentMalformedReason,
   AgentPanelSnapshot,
   AgentRunState
 } from "@ollama-client/contracts"
@@ -392,7 +393,11 @@ export const createBrowserTaskRunner = (
         ? answer
         : state.status === "completed_unverified"
           ? `${answer}\n\nThe browser task finished, but some of its answers rest only on the agent's own reading and were not checked. Tell the user which ones, as the record marks them; do not present them as confirmed.`
-          : `${answer}\n\nThe browser task did not finish. Tell the user what was done and what is missing; do not start it again in this turn unless the user asks.`
+          : `${answer}\n\nThe browser task did not finish. Tell the user what was done and what is missing; do not start it again in this turn unless the user asks.${
+              state.error?.code === "invalid_decision"
+                ? ` ${agentInvalidDecisionNote(state.error.malformed)}`
+                : ""
+            }`
     return {
       content,
       provenance: "web-untrusted",
@@ -777,3 +782,39 @@ export const createBrowserTaskRunner = (
     }
   }
 }
+
+const MALFORMED_CAUSES: Record<AgentMalformedReason, string> = {
+  no_tool_call: "it sent no tool call at all",
+  text_instead_of_tool: "it answered in plain text instead of calling a tool",
+  multiple_tool_calls: "it sent several tool calls where one was required",
+  unknown_tool: "it called a tool name the agent does not offer",
+  arguments_not_json:
+    "its tool arguments were not valid JSON, most likely cut off by the output limit",
+  invalid_fields: "its tool arguments were missing fields or had wrong values",
+  stale_snapshot: "it kept naming page elements from an outdated snapshot",
+  visual_unavailable:
+    "it kept asking for screenshot actions this model was not offered",
+  inspect_target: "it named an inspect region the wrong way",
+  plan_unsupported:
+    "its task plan was refused because an entry could not be tied to the user's own words"
+}
+
+/**
+ * What the chat model is told when the run's own model could not produce a
+ * usable decision. Without it the record said only `invalid_decision`, and a
+ * chat model relaunched the run on the same model to fail the same way; the
+ * cause is the model's handling of tool calls, which a retry does not change.
+ */
+export const agentInvalidDecisionNote = (
+  reason: AgentMalformedReason | undefined
+): string =>
+  /**
+   * A plan the runtime's own grounding check refused is not the model failing
+   * to call a tool, and blaming the model sent the user off to switch models
+   * over a check that a plainer request would pass.
+   */
+  reason === "plan_unsupported"
+    ? `The agent could not start: ${MALFORMED_CAUSES[reason]}. This is not a problem with the website. Tell the user, and suggest restating the request with each thing to report named plainly.`
+    : `The agent's model could not produce a usable step${
+        reason ? `: ${MALFORMED_CAUSES[reason]}` : ""
+      }. This is a limit of the selected model's tool calling, not of the website, so running the same task again on the same model is likely to fail the same way. Tell the user that, and suggest a model with reliable tool calling.`

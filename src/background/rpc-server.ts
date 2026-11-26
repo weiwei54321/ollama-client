@@ -27,7 +27,7 @@ import {
 } from "@/lib/embeddings/native/migration"
 import { readNativeIndexState } from "@/lib/embeddings/native/state"
 import { generateInNativeWorker } from "@/lib/embeddings/native/worker-client"
-import { isAppError } from "@/lib/error-utils"
+import { describeFailureForLog, isAppError } from "@/lib/error-utils"
 import { AGENT_PREVIEW_ENABLED } from "@/lib/feature-flags"
 import { IngestionService } from "@/lib/ingestion/ingestion-service"
 import { logger } from "@/lib/logger"
@@ -459,12 +459,16 @@ export const handleRpcRequest = async (
     diagnosticSupportCode = normalized.supportCode
     sendResponse(response(requestId, { ok: false, error: normalized }))
     if (!cancelled) {
-      logger.error("RPC request failed", "RpcServer", {
-        requestId,
-        method,
-        code: normalized.code,
-        supportCode: normalized.supportCode
-      })
+      logger.error(
+        `RPC request failed: ${method}: ${describeFailureForLog(error)}`,
+        "RpcServer",
+        {
+          requestId,
+          method,
+          code: normalized.code,
+          supportCode: normalized.supportCode
+        }
+      )
     }
   } finally {
     if (serverTimeoutId !== undefined) clearTimeout(serverTimeoutId)

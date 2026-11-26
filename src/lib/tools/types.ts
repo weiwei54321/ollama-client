@@ -145,6 +145,13 @@ export interface ToolCall {
   name: string
   /** Parsed argument object (never a raw JSON string). */
   arguments: Record<string, unknown>
+  /**
+   * Set when the model sent an argument string that was not one JSON object —
+   * cut off by the output limit, a trailing comma, an array. `arguments` is
+   * then empty, and a caller telling the model which fields it left out
+   * would be describing a mistake it never made.
+   */
+  argumentsInvalid?: true
 }
 
 export interface ToolResultSource {

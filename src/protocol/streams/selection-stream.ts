@@ -5,17 +5,31 @@ import { MESSAGE_KEYS } from "@/lib/constants"
 
 const version = z.literal(STREAM_PROTOCOL_VERSION)
 
+/**
+ * A stored action id: a shipped id, or a `user:<slug>` one the user created.
+ * The pattern keeps ids free of whitespace and quotes, because ids travel in
+ * prompts and diagnostics. Duplicated from the action registry on purpose: this
+ * file is a package candidate and validates on its own.
+ */
+const selectionActionId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9:_-]*$/)
+
+/**
+ * The user's own definition for an action, carried with the request. A custom
+ * action exists only in the page's settings, so the background cannot rebuild
+ * its instruction from an id.
+ */
+const selectionActionDefinition = z.object({
+  label: z.string().trim().min(1).max(60),
+  instruction: z.string().trim().min(1).max(2000)
+})
+
 export const SelectionActionRequestSchema = z.object({
-  actionId: z.enum([
-    "summarize",
-    "rewrite",
-    "shorten",
-    "fix-grammar",
-    "explain",
-    "action-items",
-    "translate-english",
-    "custom"
-  ]),
+  actionId: selectionActionId,
   selection: z.object({
     selectedText: z.string(),
     pageUrl: z.string(),
@@ -31,6 +45,7 @@ export const SelectionActionRequestSchema = z.object({
     canInsert: z.boolean(),
     surroundingText: z.string().optional()
   }),
+  action: selectionActionDefinition.optional(),
   customInstruction: z.string().optional(),
   refinement: z
     .object({

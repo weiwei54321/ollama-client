@@ -117,6 +117,9 @@ export const DEFAULT_CONTENT_EXTRACTION_CONFIG: ContentExtractionConfig = {
   selectionActionsEnabled: true,
   selectionActionsMinChars: 3,
   selectionActionsEnabledIds: DEFAULT_SELECTION_ACTION_IDS,
+  // No stored list means "the shipped actions": the field only appears once the
+  // user edits it in Settings, so an untouched install stores nothing extra.
+  selectionActions: [],
   contentScraper: "auto", // Try defuddle first, then readability
   excludedUrlPatterns: DEFAULT_EXCLUDE_URLS,
   scrollStrategy: "smart",

@@ -1,3 +1,4 @@
+import type { ResolvedSelectionAction } from "@/application/selection-actions/action-registry"
 import { MESSAGE_KEYS } from "@/lib/constants"
 import { STREAM_PROTOCOL_VERSION } from "@/protocol/streams/version"
 import { type SelectionCapture, toSelectionPayload } from "./dom"
@@ -22,6 +23,11 @@ export function stopSelectionStream(port: chrome.runtime.Port | null) {
 interface StartSelectionStreamOptions {
   capture: SelectionCapture
   state: SelectionOverlayState
+  /**
+   * The resolved action being run. Its label and instruction ride with the
+   * request, because a user-created action exists only in the page's settings.
+   */
+  action?: ResolvedSelectionAction
   panelModel: string
   panelProviderId?: string
   dispatch: (event: SelectionOverlayEvent) => void
@@ -32,6 +38,7 @@ interface StartSelectionStreamOptions {
 export function startSelectionActionStream({
   capture,
   state,
+  action,
   panelModel,
   panelProviderId,
   dispatch,
@@ -42,6 +49,9 @@ export function startSelectionActionStream({
   const request: SelectionActionRequest = {
     actionId: state.currentAction,
     selection: toSelectionPayload(capture),
+    ...(action?.carriesDefinition && {
+      action: { label: action.label, instruction: action.instruction }
+    }),
     customInstruction: state.customInstruction,
     ...(state.refinement && { refinement: state.refinement }),
     ...(panelModel && { model: panelModel }),

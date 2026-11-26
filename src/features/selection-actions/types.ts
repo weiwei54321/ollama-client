@@ -1,4 +1,5 @@
 export type {
+  BuiltInSelectionActionId,
   SelectionActionDefinition,
   SelectionActionId,
   SelectionActionMessage,

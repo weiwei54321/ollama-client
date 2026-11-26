@@ -76,5 +76,20 @@ export const AGENT_SETTINGS = [
     ],
     keywords: ["agent", "screenshot", "vision", "image"],
     aliases: ["agent screenshots", "picture the page", "see the page"]
+  },
+  {
+    id: "agent-persistence",
+    sectionId: "agent",
+    labelKey: "agent.settings.persistence.label",
+    descriptionKey: "agent.settings.persistence.description",
+    storageKey: STORAGE_KEYS.AGENT.PERSISTENCE,
+    level: "advanced",
+    searchKeys: [
+      "agent.settings.persistence.standard",
+      "agent.settings.persistence.patient",
+      "agent.settings.persistence.persistent"
+    ],
+    keywords: ["agent", "retry", "retries", "persistence", "limit"],
+    aliases: ["give up", "try again", "retry limit", "more attempts"]
   }
 ] satisfies SettingsEntryDefinition[]

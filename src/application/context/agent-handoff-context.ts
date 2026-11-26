@@ -108,6 +108,8 @@ const renderHandoff = (handoff: AgentConversationHandoff): string => {
       attributes.push(`seen_in_screenshot_only="${handoff.outcome.visual}"`)
   }
   if (handoff.failure) attributes.push(`failure="${handoff.failure}"`)
+  if (handoff.failureReason)
+    attributes.push(`failure_reason="${handoff.failureReason}"`)
   const lines = [
     `<run ${attributes.join(" ")}>`,
     `Task: ${inert(handoff.goal)}`

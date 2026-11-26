@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/collapsible"
 import { useProviderModels } from "@/features/model/hooks/use-provider-models"
 import { cn } from "@/lib/class-names"
+import { describeFailureForLog } from "@/lib/error-utils"
 import { logger } from "@/lib/logger"
 import { extensionRpcClient } from "@/protocol/extension-client"
 
@@ -72,9 +73,11 @@ export const LoadedModelsInfo = () => {
         )
         if (isUsable()) setModels(models)
       } catch (error) {
-        logger.error("Failed to fetch loaded models", "LoadedModelsInfo", {
-          error
-        })
+        logger.error(
+          `Failed to fetch loaded models: ${describeFailureForLog(error)}`,
+          "LoadedModelsInfo",
+          { error }
+        )
         if (isUsable()) setModels([])
       } finally {
         // Cleared by whichever request is newest, regardless of whether its

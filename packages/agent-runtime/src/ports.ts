@@ -9,6 +9,7 @@ import type {
   AgentEvidenceRecord,
   AgentGrant,
   AgentImageRect,
+  AgentMalformedReason,
   AgentObservation,
   AgentObservationScope,
   AgentPageTool,
@@ -27,6 +28,7 @@ import type {
 } from "@ollama-client/contracts"
 import type { AgentCompletionOutcomeClaim } from "./completion"
 import type { AgentEvidenceCode } from "./evidence-code"
+import type { AgentRunLimits } from "./persistence"
 import type { AgentVisionPolicy } from "./vision"
 
 export type AgentRisk = "low" | "medium" | "high" | "critical"
@@ -923,9 +925,13 @@ export class AgentEffectNotAppliedError extends Error {
 
 /** A provider responded, but its output was not a valid Agent decision. */
 export class AgentMalformedDecisionError extends Error {
-  constructor(message: string) {
+  /** What was wrong with the answer, when the parser could say. */
+  readonly reason?: AgentMalformedReason
+
+  constructor(message: string, reason?: AgentMalformedReason) {
     super(message)
     this.name = "AgentMalformedDecisionError"
+    if (reason) this.reason = reason
   }
 }
 
@@ -1267,6 +1273,12 @@ export interface AgentControllerDependencies {
    * answer about the run. Absent means permitted.
    */
   screenshotsPermitted?: (state: AgentRunState) => Promise<boolean>
+  /**
+   * How many refusals and stalled steps the user lets a run absorb before it
+   * recovers or asks. Read when a bound is reached, so a change applies to
+   * the next one. Absent means the default persistence.
+   */
+  limits?: () => AgentRunLimits | Promise<AgentRunLimits>
   effect: AgentEffectPort
   policy: AgentPolicyPort
   persistence: AgentPersistencePort
@@ -1288,8 +1300,9 @@ export interface AgentControllerDependencies {
 
 export const agentFailure = (
   code: AgentError["code"],
-  message: string
-): AgentError => ({ code, message })
+  message: string,
+  malformed?: AgentMalformedReason
+): AgentError => ({ code, message, ...(malformed ? { malformed } : {}) })
 
 const textProperty = (value: unknown, key: string): string | undefined => {
   if (typeof value !== "object" || value === null) return undefined

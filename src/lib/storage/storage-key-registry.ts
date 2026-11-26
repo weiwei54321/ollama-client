@@ -89,6 +89,13 @@ export const STORAGE_KEY_REGISTRY: Record<string, StorageKeyMetadata> = {
       ? "Whether a run may picture the page for a model that can see. A preference about the agent, carrying no page or provider data."
       : ""
   },
+  [STORAGE_KEYS.AGENT.PERSISTENCE]: {
+    key: STORAGE_KEYS.AGENT.PERSISTENCE,
+    scope: "sync-safe",
+    reason: DEVELOPMENT
+      ? "How many retries and refusals a browser agent run absorbs before it gives up or asks. A preference about the agent, carrying no page or provider data."
+      : ""
+  },
   [STORAGE_KEYS.AGENT.PERMISSION_MODE]: {
     key: STORAGE_KEYS.AGENT.PERMISSION_MODE,
     scope: "device-local",

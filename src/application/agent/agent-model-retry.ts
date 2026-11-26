@@ -81,14 +81,16 @@ export const classifyAgentModelFailure = (
   return "unknown"
 }
 
-const MAX_PROVIDER_RETRIES = 2
+/** What a caller that names no bound gets: the standard persistence. */
+const DEFAULT_PROVIDER_RETRIES = 2
 const BACKOFF_BASE_MS = 500
 const BACKOFF_MAX_MS = 5_000
 
 /** Only typed transient failures are eligible; raw errors are left to their owner. */
 const providerRetryDelay = (
   error: unknown,
-  retries: number
+  retries: number,
+  maxRetries: number
 ): number | undefined => {
   const kind = classifyAgentModelFailure(error)
   if (
@@ -98,8 +100,7 @@ const providerRetryDelay = (
   )
     return undefined
   const failure = error as ProviderFailure
-  if (failure.retryable === false || retries >= MAX_PROVIDER_RETRIES)
-    return undefined
+  if (failure.retryable === false || retries >= maxRetries) return undefined
   const guidance = failure.retryAfterMs
   return Math.max(
     Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** retries),
@@ -139,6 +140,8 @@ export const runAgentModelRequest = async <T>(input: {
   state: AgentRunState
   signal: AgentCancellationSignal
   malformedRetries: number
+  /** Transient provider failures retried before the error is the answer. */
+  providerRetries?: number
   onMalformed?: (error: AgentDecisionFormatError) => boolean
   measured?: (telemetry: {
     providerRetries: number
@@ -191,7 +194,11 @@ export const runAgentModelRequest = async <T>(input: {
       malformedRetries += 1
       return
     }
-    const delay = providerRetryDelay(error, providerRetries)
+    const delay = providerRetryDelay(
+      error,
+      providerRetries,
+      input.providerRetries ?? DEFAULT_PROVIDER_RETRIES
+    )
     /** Never shorten Retry-After to fit; leave the provider's actionable error intact. */
     if (delay === undefined || delay >= deadline - Date.now()) throw error
     const waitStartedAt = Date.now()

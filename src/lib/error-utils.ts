@@ -180,6 +180,37 @@ export const sanitizeProviderBaseUrl = (
 }
 
 /**
+ * One-line, copy-safe summary of a failure for a log message.
+ *
+ * The logger's data argument is a structured object, and copying that console
+ * message renders it as `[object Object]`. A provider outage logged that way
+ * arrives with no cause in it, which is what made an unreachable daemon look
+ * like an unexplained extension error. A caller that catches an error puts this
+ * in the message so the cause survives the copy; the structured object stays
+ * for anything reading the console directly.
+ *
+ * `context` supplies what the error cannot: a bare `fetch` failure carries no
+ * code, provider or endpoint, so the caller names the endpoint it tried.
+ */
+export const describeFailureForLog = (
+  error: unknown,
+  context: { providerId?: string; baseUrl?: string } = {}
+): string => {
+  const message = getErrorMessage(error, "Unknown failure")
+  const appError = isAppError(error) ? error : undefined
+  const providerId = appError?.providerId ?? context.providerId
+  const baseUrl = sanitizeProviderBaseUrl(appError?.baseUrl ?? context.baseUrl)
+  const details = [
+    ...(appError ? [`code=${appError.code}`] : []),
+    ...(appError?.status === undefined ? [] : [`status=${appError.status}`]),
+    ...(providerId ? [`provider=${providerId}`] : []),
+    ...(baseUrl ? [`baseUrl=${baseUrl}`] : []),
+    ...(appError ? [`incident=${appError.incidentId}`] : [])
+  ]
+  return details.length === 0 ? message : `${message} (${details.join(" ")})`
+}
+
+/**
  * Model IDs are useful for support, but local backends may use an absolute
  * filesystem path as the ID. Keep the filename and shape while hiding account
  * names and home-directory details.

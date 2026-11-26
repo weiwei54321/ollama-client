@@ -3,7 +3,7 @@ import {
   parseRetryAfter
 } from "@ollama-client/runtime-core/retry"
 import { z } from "zod"
-import { createAppError } from "@/lib/error-utils"
+import { createAppError, describeFailureForLog } from "@/lib/error-utils"
 import { toDataUrl } from "@/lib/image-utils"
 import { logger } from "@/lib/logger"
 import {
@@ -407,6 +407,7 @@ class ToolCallAccumulator {
   finalize(): ToolCall[] {
     return [...this.byIndex.entries()].map(([index, entry]) => {
       let args: Record<string, unknown> = {}
+      let invalid = false
       if (entry.args) {
         try {
           const parsed = JSON.parse(entry.args)
@@ -414,16 +415,22 @@ class ToolCallAccumulator {
           // too, so guard it out rather than passing it through silently.
           if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
             args = parsed as Record<string, unknown>
+          } else {
+            invalid = true
           }
         } catch {
           // Leave args empty; a malformed argument string from the model
           // surfaces as an empty-args call rather than crashing the stream.
+          // Flagged, so a caller does not blame the model for leaving out
+          // fields it sent in a string nothing could parse.
+          invalid = true
         }
       }
       return {
         id: entry.id || `${entry.name || "tool"}_${index}`,
         name: entry.name || "",
-        arguments: args
+        arguments: args,
+        ...(invalid ? { argumentsInvalid: true as const } : {})
       }
     })
   }
@@ -632,9 +639,14 @@ export class OpenAICompatibleProvider implements LLMProvider {
       })
     } catch (e) {
       if (!signal?.aborted) {
-        logger.error("Failed to fetch models", "OpenAICompatibleProvider", {
-          error: e
-        })
+        logger.error(
+          `Failed to fetch models: ${describeFailureForLog(e, {
+            providerId: this.id,
+            baseUrl: this.config.baseUrl
+          })}`,
+          "OpenAICompatibleProvider",
+          { error: e }
+        )
       }
       throw e
     }

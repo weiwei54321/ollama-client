@@ -160,6 +160,44 @@ describe("startSelectionActionStream", () => {
     )
   })
 
+  it("includes the action definition when the action carries one", () => {
+    const port = makeMockPort()
+    vi.mocked(chrome.runtime.connect).mockReturnValue(
+      port as unknown as chrome.runtime.Port
+    )
+
+    const state = {
+      ...createSelectionOverlayState(),
+      currentAction: "user:formal"
+    }
+
+    startSelectionActionStream({
+      capture: makeCapture(),
+      state,
+      action: {
+        id: "user:formal",
+        builtIn: false,
+        label: "Formal",
+        instruction: "Rewrite formally.",
+        customLabel: "Formal",
+        carriesDefinition: true,
+        promptRequired: false
+      },
+      panelModel: "",
+      dispatch: vi.fn(),
+      onFinish: vi.fn()
+    })
+
+    expect(port.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          actionId: "user:formal",
+          action: { label: "Formal", instruction: "Rewrite formally." }
+        })
+      })
+    )
+  })
+
   it("dispatches stream.chunk for each incoming chunk", () => {
     const port = makeMockPort()
     vi.mocked(chrome.runtime.connect).mockReturnValue(

@@ -30,7 +30,10 @@ vi.mock("../agent-provider-disclosure", () => ({
 }))
 
 import { STORAGE_KEYS } from "@/lib/constants"
-import { createBrowserTaskRunner } from "../agent-browser-task"
+import {
+  agentInvalidDecisionNote,
+  createBrowserTaskRunner
+} from "../agent-browser-task"
 import { AgentRunError, type AgentRunService } from "../agent-run-service"
 
 type Provider = AgentPanelSnapshot["provider"]
@@ -116,6 +119,30 @@ const runner = (
 beforeEach(() => {
   settings.values.clear()
   settings.writes.length = 0
+})
+
+/**
+ * Told only `invalid_decision`, a chat model relaunched the run on the same
+ * model and failed the same way.
+ */
+describe("a run whose model could not decide", () => {
+  it("names the cause and says a retry on the same model will not help", () => {
+    const note = agentInvalidDecisionNote("text_instead_of_tool")
+    expect(note).toContain("answered in plain text")
+    expect(note).toContain("same model is likely to fail the same way")
+  })
+
+  it("does not blame the model for a plan the grounding check refused", () => {
+    const note = agentInvalidDecisionNote("plan_unsupported")
+    expect(note).toContain("user's own words")
+    expect(note).not.toContain("tool calling")
+  })
+
+  it("still explains the failure when no reason was recorded", () => {
+    expect(agentInvalidDecisionNote(undefined)).toContain(
+      "could not produce a usable step."
+    )
+  })
 })
 
 describe("the browser task's start prompt", () => {

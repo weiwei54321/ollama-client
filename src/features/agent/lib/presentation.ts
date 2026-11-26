@@ -29,6 +29,13 @@ export interface AgentTabPresentation {
 export const AGENT_PAGE_TEXT_LIMIT = 240
 export const AGENT_LOG_TEXT_LIMIT = 500
 /**
+ * A refusal is shown whole: it is the only account of why a step did not
+ * run, and a dozen rows reading "This step needs review" with the reason cut
+ * or withheld left the user unable to tell a policy refusal from a rejected
+ * completion. The stored summary's own cap is the bound.
+ */
+export const AGENT_REFUSAL_TEXT_LIMIT = 20_000
+/**
  * The evidence an approval shows is not an excerpt of the page — it is the
  * thing being approved, and a batched fill's is one line per control. Bounded
  * by what the approval schema already allows, and shown in a box that scrolls
@@ -163,7 +170,17 @@ export const agentFailureAdviceKey = (code: string): string =>
 export const agentFailureMessageKey = (error: {
   code: string
   messageKey?: string
-}): string => error.messageKey ?? agentFailureAdviceKey(error.code)
+  malformed?: string
+}): string =>
+  error.messageKey ??
+  /**
+   * A plan the runtime's own grounding check refused is not the model
+   * answering in an unusable form, and "use a larger model" sent the user to
+   * swap a model that had done nothing wrong.
+   */
+  (error.code === "invalid_decision" && error.malformed === "plan_unsupported"
+    ? "agent.failure.plan_unsupported"
+    : agentFailureAdviceKey(error.code))
 
 const AGENT_FAILURE_CODES = new Set([
   "budget_exhausted",
@@ -237,6 +254,15 @@ const displayStatus = (step: AgentStepRecord): AgentWorkLogStatus =>
     ? "dialog_opened"
     : step.status
 
+/** Why the runtime refused a step, as it told the model. */
+const refusalOf = (step: AgentStepRecord): string | undefined => {
+  if (step.status !== "rejected") return undefined
+  const evidence = step.verification?.evidence
+  const summary =
+    evidence && "summary" in evidence ? evidence.summary : undefined
+  return typeof summary === "string" && summary.trim() ? summary : undefined
+}
+
 export const toAgentWorkLog = (
   steps: readonly AgentStepRecord[]
 ): AgentWorkLogItem[] => {
@@ -249,6 +275,7 @@ export const toAgentWorkLog = (
     .sort((first, second) => first.sequence - second.sequence)
     .map((step) => {
       const status = displayStatus(step)
+      const refusal = refusalOf(step)
       const row = agentRowContextBeyond(
         step.target?.name,
         step.target?.rowContext
@@ -274,6 +301,9 @@ export const toAgentWorkLog = (
           : {}),
         ...(step.thinking
           ? { thinking: agentReasoningText(step.thinking) }
+          : {}),
+        ...(refusal
+          ? { detail: agentPlainText(refusal, AGENT_REFUSAL_TEXT_LIMIT) }
           : {}),
         ...(step.status === "rejected"
           ? { detailLabel: { key: "agent.work_log.action_needs_review" } }

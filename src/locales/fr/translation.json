@@ -97,6 +97,7 @@
       "command_refused": "Le modèle a continué à désigner des contrôles que la page ne propose pas : masqués, hors écran ou déjà disparus. Faites d'abord défiler jusqu'à ce dont vous avez besoin, ou essayez un modèle qui lit les pages plus attentivement.",
       "goal_failed": "Le modèle indique qu'il ne peut pas le faire. Essayez un objectif plus clair ou un autre modèle.",
       "invalid_decision": "Le modèle a répondu de façon inexploitable à plusieurs reprises. Un modèle plus grand, capable d'appeler des outils, résout généralement cela.",
+      "plan_unsupported": "L'agent n'a pas pu rattacher son plan à vos propres mots, il n'a donc pas commencé. Reformulez la demande en nommant clairement chaque information voulue.",
       "model_unavailable": "Le modèle est injoignable. Vérifiez que le fournisseur fonctionne, puis relancez.",
       "observation_failed": "La page n'a pas pu être lue. Rechargez-la, vérifiez qu'il ne s'agit pas d'une page du navigateur ou du store, puis réessayez.",
       "policy_blocked": "L'exécution a demandé quelque chose que la politique refuse. Choisissez un objectif qui ne l'exige pas, ou faites cette étape vous-même.",
@@ -215,6 +216,13 @@
         "auto": "Quand l'étape en a besoin",
         "always": "À chaque étape",
         "never": "Jamais"
+      },
+      "persistence": {
+        "label": "Persévérance",
+        "description": "Combien de nouvelles tentatives et de refus une exécution supporte avant d'abandonner ou de vous demander. Plus d'essais aident les modèles qui ratent parfois le format de réponse, et coûtent plus d'étapes sur une tâche impossible.",
+        "standard": "Standard",
+        "patient": "Patient",
+        "persistent": "Tenace"
       },
       "permission_mode": {
         "label": "Actions courantes",
@@ -1528,8 +1536,26 @@
         "label": "Afficher une barre d’outils à la sélection de texte"
       },
       "selection_actions_list": {
-        "description": "Choisissez les actions de texte locales qui apparaissent dans la barre d'outils de la page.",
+        "description": "Ajoutez, renommez, réorganisez ou supprimez les actions de la barre de la page.",
         "label": "Liste des actions de sélection"
+      },
+      "selection_actions_editor": {
+        "enable": "Afficher dans la barre",
+        "label_field": "Nom",
+        "label_placeholder": "Nom de l'action",
+        "instruction_field": "Instruction",
+        "instruction_placeholder": "Que doit faire le modèle avec le texte sélectionné ?",
+        "add": "Ajouter une action",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "edit": "Modifier",
+        "delete": "Supprimer",
+        "move_up": "Monter",
+        "move_down": "Descendre",
+        "restore_defaults": "Rétablir les valeurs par défaut",
+        "builtin_badge": "Intégrée",
+        "custom_badge": "Personnalisée",
+        "empty": "Aucune action pour l'instant. Celle que vous ajoutez apparaît lors d'une sélection."
       },
       "selection_actions_min_chars": {
         "description": "Les sélections plus courtes que cette valeur restent masquées.",

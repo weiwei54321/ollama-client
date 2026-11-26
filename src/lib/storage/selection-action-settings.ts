@@ -1,3 +1,4 @@
+import { normalizeSelectionActionSettings } from "@/application/selection-actions/action-registry"
 import {
   DEFAULT_CONTENT_EXTRACTION_CONFIG,
   STORAGE_KEYS
@@ -34,13 +35,18 @@ const SelectionConfigParser = {
     const enabled = value.selectionActionsEnabled
     const minChars = value.selectionActionsMinChars
     const enabledIds = value.selectionActionsEnabledIds
+    const selectionActions =
+      value.selectionActions === undefined
+        ? undefined
+        : normalizeSelectionActionSettings(value.selectionActions)
     if (
       (enabled !== undefined && typeof enabled !== "boolean") ||
       (minChars !== undefined &&
         (!Number.isInteger(minChars) || (minChars as number) < 0)) ||
       (enabledIds !== undefined &&
         (!Array.isArray(enabledIds) ||
-          !enabledIds.every((item) => typeof item === "string")))
+          !enabledIds.every((item) => typeof item === "string"))) ||
+      selectionActions === null
     ) {
       return failed
     }
@@ -54,7 +60,8 @@ const SelectionConfigParser = {
           : { selectionActionsMinChars: minChars }),
         ...(enabledIds === undefined
           ? {}
-          : { selectionActionsEnabledIds: enabledIds })
+          : { selectionActionsEnabledIds: enabledIds }),
+        ...(selectionActions === undefined ? {} : { selectionActions })
       } as ContentExtractionConfig
     }
   }

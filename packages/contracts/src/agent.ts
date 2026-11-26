@@ -504,6 +504,30 @@ export const AgentTakeoverRequestSchema = z
   .strict()
 export type AgentTakeoverRequest = z.infer<typeof AgentTakeoverRequestSchema>
 
+/**
+ * Why the model's answer was not a usable decision, as a closed vocabulary.
+ *
+ * `invalid_decision` alone told nobody what went wrong: the chat model that
+ * started the run relaunched it on the same model and failed the same way,
+ * and the user had no way to tell a model that answers in prose from one
+ * whose arguments were cut off. A code, never text, because the parser's
+ * feedback can quote the model's own answer and that may carry page text.
+ */
+export const AGENT_MALFORMED_REASONS = [
+  "no_tool_call",
+  "text_instead_of_tool",
+  "multiple_tool_calls",
+  "unknown_tool",
+  "arguments_not_json",
+  "invalid_fields",
+  "stale_snapshot",
+  "visual_unavailable",
+  "inspect_target",
+  "plan_unsupported"
+] as const
+export const AgentMalformedReasonSchema = z.enum(AGENT_MALFORMED_REASONS)
+export type AgentMalformedReason = z.infer<typeof AgentMalformedReasonSchema>
+
 export const AgentErrorSchema = z
   .object({
     code: z.enum([
@@ -530,6 +554,8 @@ export const AgentErrorSchema = z
      * still says which part of the run stopped.
      */
     messageKey: z.string().min(1).max(200).optional(),
+    /** The last malformed answer's reason, on an `invalid_decision` failure. */
+    malformed: AgentMalformedReasonSchema.optional(),
     /**
      * Accepted on rows written before it was dropped, and never written or
      * read since: nothing ever offered a retry from it, and a flag no reader
@@ -970,6 +996,8 @@ export const AgentConversationHandoffSchema = z
       .strict()
       .optional(),
     failure: AgentErrorSchema.shape.code.optional(),
+    /** Why the model's answers were refused, when that is what ended the run. */
+    failureReason: AgentMalformedReasonSchema.optional(),
     /**
      * Each planned outcome and how it was established, so a later turn can
      * say which answers were checked rather than repeating them all as done.

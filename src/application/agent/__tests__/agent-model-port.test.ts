@@ -1,6 +1,7 @@
 import {
   AGENT_DECISION_TIMEOUT_MS,
-  AGENT_RECOVERY_GUIDANCE
+  AGENT_RECOVERY_GUIDANCE,
+  AGENT_RUN_LIMITS
 } from "@ollama-client/agent-runtime"
 import type { AgentObservation, AgentRunState } from "@ollama-client/contracts"
 import {
@@ -558,37 +559,56 @@ describe("createProviderAgentModelPort", () => {
     expect(streamChat).toHaveBeenCalledTimes(3)
   })
 
-  it("enforces the five-malformed-response run budget", async () => {
-    const responses = [
-      undefined,
-      validChunk,
-      undefined,
-      validChunk,
-      undefined,
-      validChunk,
-      undefined,
-      validChunk,
+  it("pays the run budget back with every well-formed decision", async () => {
+    /** Ten slips across ten steps, each followed by a good answer. */
+    const responses = Array.from({ length: 10 }, () => [
       undefined,
       validChunk
-    ]
+    ]).flat()
     const streamChat = vi.fn(async (_request, emit) => {
       const next = responses.shift()
       emit(next ?? { done: true })
     })
     const port = modelPort(streamChat)
-
-    for (let index = 0; index < 4; index += 1) {
+    for (let index = 0; index < 10; index += 1) {
       await expect(
         port.decide({ state, observation }, { aborted: false })
       ).resolves.toEqual({ type: "complete", summary: "Done" })
     }
+    expect(port.malformedResponses?.("run-1") ?? 0).toBe(0)
+  })
+
+  it("fails a run whose malformed answers keep coming", async () => {
+    const streamChat = vi.fn(async (_request, emit) => emit({ done: true }))
+    const port = modelPort(streamChat)
+    /** Three attempts at the first decision, then two more spend the five. */
+    await expect(
+      port.decide({ state, observation }, { aborted: false })
+    ).rejects.toThrow("Expected one agent decision")
     await expect(
       port.decide({ state, observation }, { aborted: false })
     ).rejects.toThrow("Expected one agent decision")
     await expect(
       port.decide({ state, observation }, { aborted: false })
     ).rejects.toThrow("malformed-response budget is exhausted")
-    expect(streamChat).toHaveBeenCalledTimes(9)
+    expect(streamChat).toHaveBeenCalledTimes(5)
+  })
+
+  it("takes its bounds from the user's persistence", async () => {
+    const streamChat = vi.fn(async (_request, emit) => emit({ done: true }))
+    const port = createProviderAgentModelPort({
+      resolveProvider: async () => provider(streamChat),
+      resolveCompatibility: async () => supported,
+      limits: () => AGENT_RUN_LIMITS.persistent
+    })
+    await expect(
+      port.decide({ state, observation }, { aborted: false })
+    ).rejects.toThrow("Expected one agent decision")
+    /** One attempt and four retries, where the standard bounds allow two. */
+    expect(streamChat).toHaveBeenCalledTimes(5)
+    expect(streamChat.mock.calls[0]?.[0]?.num_predict).toBeLessThanOrEqual(
+      AGENT_RUN_LIMITS.persistent.shortResponseTokens
+    )
   })
 
   it("does not charge the run budget for a pixel command on a step without a picture", async () => {

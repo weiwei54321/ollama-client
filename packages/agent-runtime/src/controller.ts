@@ -1,4 +1,5 @@
 import type {
+  AgentMalformedReason,
   AgentApprovalRequest,
   AgentCommand,
   AgentObservationScope
@@ -48,6 +49,7 @@ import {
   agentAppliedChanges,
   agentEffectChangesPage,
   agentReadbackProbeFeedback,
+  agentReconciledOutcomes,
   agentRefusesMissingPageText,
   isAgentChangeReceipt,
   isAppliedAgentStepStatus,
@@ -97,6 +99,7 @@ import {
 import { agentObservationNeedsHuman } from "./human-boundary"
 import { agentPageLooksInjected } from "./injection"
 import { agentNormalizedClaim, agentObservationHaystack } from "./observed-text"
+import { AGENT_RUN_LIMITS, type AgentRunLimits } from "./persistence"
 import {
   agentPageItemsCarried,
   agentReceiptOpensPageItem,
@@ -196,8 +199,6 @@ const AGENT_USER_CONFIRMED_RESULT =
 /** Two runs' worth of steps: the live one and one just settled. */
 const MAX_LIVE_COMMANDS = MAX_AGENT_OBSERVATION_CEILING * 2
 const MAX_LIVE_COMMAND_CHARS = 64 * 1024
-
-const MAX_CONSECUTIVE_NO_PROGRESS = 3
 
 /**
  * The recovery accounting a confirmed step leaves behind. A page-changing
@@ -312,8 +313,6 @@ const unretainedAtCompletionFeedback = (
 ): string =>
   `You opened this page from "${link}", and nothing from it has been retained for ${requirementId}, which asks you to read. The completion was not judged. Complete again with every line here that answers ${requirementId} as sourceQuotes.`
 
-const MAX_CONSECUTIVE_REFUSED_COMMANDS = 3
-
 /** Pending items a second challenge names; the plan bounds the rest. */
 const MAX_PENDING_ITEMS_NAMED = 8
 
@@ -379,24 +378,6 @@ const restatedStepEvidence = (
  */
 const REPEATED_EFFECT_FEEDBACK =
   "An earlier run this task follows already did this (see previousRun.effects). It is not done twice. Choose a different step, complete if the goal is met, or ask_user."
-
-/**
- * Completions the judge may refuse for the same reason before the run asks.
- *
- * Two, and lower than the command budget on purpose. A refused command is
- * told what was wrong with the command, and the next one can be different; a
- * refused completion is told what was wrong with a claim the model believes
- * it has already proved, and a model that believes that says it again. Three
- * live runs finished their task, were refused, and re-claimed the same thing
- * until the observation budget ran out — twenty-odd observations spent
- * telling the user nothing. The second identical refusal is the point where
- * looking again has stopped being the useful move, so the run asks instead.
- *
- * Counted per reason: a run refused for missing evidence that comes back with
- * a quotation the page does not show has not repeated itself, it has moved,
- * and its next refusal starts its own count.
- */
-const MAX_CONSECUTIVE_REFUSED_COMPLETIONS = 2
 
 /**
  * An origin joins a run's allowlist only when the user approved travelling to
@@ -759,6 +740,17 @@ const AGENT_BUDGET_MESSAGE_KEYS = {
 export const createAgentController = (
   dependencies: AgentControllerDependencies
 ): AgentController => {
+  /**
+   * The user's persistence, asked each time a bound is reached. A host that
+   * passes none keeps the standard bounds every run used before the choice.
+   */
+  const runLimits = async (): Promise<AgentRunLimits> => {
+    try {
+      return (await dependencies.limits?.()) ?? AGENT_RUN_LIMITS.standard
+    } catch {
+      return AGENT_RUN_LIMITS.standard
+    }
+  }
   const createCancellationController =
     dependencies.createCancellationController ??
     (() => {
@@ -1203,10 +1195,11 @@ export const createAgentController = (
   const fail = async (
     state: AgentRunState,
     code: Parameters<typeof agentFailure>[0],
-    message: string
+    message: string,
+    malformed?: AgentMalformedReason
   ): Promise<void> => {
     await transition(state, "failed", {
-      error: agentFailure(code, message),
+      error: agentFailure(code, message, malformed),
       updatedAt: dependencies.clock.now()
     })
   }
@@ -1462,6 +1455,11 @@ export const createAgentController = (
    */
   let pendingThinking: string | undefined
   /**
+   * Why the last refused answer was refused, read when the malformed budget
+   * runs out so the failure can say which mistake the model kept making.
+   */
+  let lastMalformedReason: AgentMalformedReason | undefined
+  /**
    * The commands this worker applied, as the model sent them. Receipts are
    * stored with typed text and selected values redacted, and the completion
    * judge reads receipts — so a verified "select Blue" could never vouch for
@@ -1620,6 +1618,7 @@ export const createAgentController = (
   ) => {
     let raw: unknown
     pendingThinking = undefined
+    lastMalformedReason = undefined
     try {
       raw = await dependencies.model.decide(
         { state, observation, ...recalled },
@@ -1627,7 +1626,10 @@ export const createAgentController = (
       )
     } catch (error) {
       measure(dependencies.model.decisionTelemetry?.(state.id))
-      if (error instanceof AgentMalformedDecisionError) return undefined
+      if (error instanceof AgentMalformedDecisionError) {
+        lastMalformedReason = error.reason
+        return undefined
+      }
       throw error
     }
     /**
@@ -3496,11 +3498,16 @@ export const createAgentController = (
 
   const processCompletion = async (
     state: AgentRunState,
-    decision: Extract<AgentDecision, { type: "complete" }>,
+    proposed: Extract<AgentDecision, { type: "complete" }>,
     observation: AgentObservation,
     signal: AgentCancellationController["signal"],
     screenshot?: AgentScreenshot
   ): Promise<AgentRunState | undefined> => {
+    /**
+     * Read against the plan's ids once, here, so the judge, the ledger and
+     * the result all see the same answers.
+     */
+    const decision = agentReconciledOutcomes(proposed, state.requirements)
     /**
      * Receipts that cannot be read leave the judge with an unknown rather
      * than an empty history: a run that submitted a form and then lost its
@@ -3763,7 +3770,7 @@ export const createAgentController = (
      * unchanged: nothing the run can see on its own is going to settle it, so
      * the person who set the goal is asked.
      */
-    if (refusals >= MAX_CONSECUTIVE_REFUSED_COMPLETIONS) {
+    if (refusals >= (await runLimits()).refusedCompletions) {
       const partial = honestPartial(state, judgement, decision)
       if (partial) {
         /**
@@ -3884,7 +3891,7 @@ export const createAgentController = (
         evidence: { kind: "resolution", summary: feedback, observedAt: now }
       }
     })
-    if (refusals >= MAX_CONSECUTIVE_REFUSED_COMMANDS) {
+    if (refusals >= (await runLimits()).refusedCommands) {
       const recovery = await recover(state, "refused_commands", signal)
       if (recovery.type === "recovering") return recovery.state
       if (recovery.type === "stopped") return undefined
@@ -4269,7 +4276,7 @@ export const createAgentController = (
      * and a run told to wait for a condition must not be charged a strategy
      * for doing it.
      */
-    if (!result.noProgress || result.count < MAX_CONSECUTIVE_NO_PROGRESS)
+    if (!result.noProgress || result.count < (await runLimits()).noProgress)
       return { type: "progressing" }
     /**
      * The repeated decision is not carried out: it is the third of its kind,
@@ -4718,7 +4725,10 @@ export const createAgentController = (
       await fail(
         deciding,
         "invalid_decision",
-        "The model returned too many invalid decisions."
+        lastMalformedReason
+          ? `The model returned too many invalid decisions (last: ${lastMalformedReason}).`
+          : "The model returned too many invalid decisions.",
+        lastMalformedReason
       )
       return undefined
     }
@@ -4894,7 +4904,10 @@ export const createAgentController = (
       await fail(
         planning,
         "invalid_decision",
-        "The selected model could not produce a valid Agent task plan."
+        error.reason
+          ? `The selected model could not produce a valid Agent task plan (last: ${error.reason}).`
+          : "The selected model could not produce a valid Agent task plan.",
+        error.reason
       )
       return
     }

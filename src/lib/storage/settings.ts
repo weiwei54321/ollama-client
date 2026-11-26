@@ -1,3 +1,8 @@
+import {
+  AGENT_PERSISTENCE_LEVELS,
+  type AgentPersistence,
+  DEFAULT_AGENT_PERSISTENCE
+} from "@ollama-client/agent-runtime"
 import { z } from "zod"
 import {
   AGENT_CONTEXT_MAX_TOKENS,
@@ -113,6 +118,18 @@ export const SETTINGS = {
     {
       defaultValue: "auto",
       parser: z.enum(["auto", "always", "never"])
+    }
+  ),
+  /**
+   * How many retries and refusals a run absorbs; see `AGENT_RUN_LIMITS`.
+   * `patient` by default: `standard` is the old bounds, which hosted models
+   * routed per request ran out of on tasks they were completing.
+   */
+  AGENT_PERSISTENCE: defineSetting<AgentPersistence>(
+    STORAGE_KEYS.AGENT.PERSISTENCE,
+    {
+      defaultValue: DEFAULT_AGENT_PERSISTENCE,
+      parser: z.enum(AGENT_PERSISTENCE_LEVELS)
     }
   ),
   /**

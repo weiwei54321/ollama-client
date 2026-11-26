@@ -97,6 +97,7 @@
       "command_refused": "模型反复指定页面并不提供的控件——隐藏的、屏幕外的，或已经消失的。请先滚动到需要的位置，或改用能更仔细读取页面的模型。",
       "goal_failed": "模型表示无法完成。请把目标写得更清楚，或换一个模型。",
       "invalid_decision": "模型反复以无法使用的形式作答。改用支持工具调用的更大模型通常可以解决。",
+      "plan_unsupported": "代理无法把计划对应到你的原话，因此没有开始。请换个说法重新描述请求，逐项写明要报告的内容。",
       "model_unavailable": "无法连接模型。请确认提供方正在运行，然后重新开始。",
       "observation_failed": "无法读取页面。请重新加载，确认它不是浏览器或商店页面，然后重试。",
       "policy_blocked": "运行请求了策略拒绝的操作。请设定不需要该操作的目标，或由你自己完成这一步。",
@@ -215,6 +216,13 @@
         "auto": "步骤需要时",
         "always": "每一步",
         "never": "从不"
+      },
+      "persistence": {
+        "label": "坚持程度",
+        "description": "运行在放弃或询问你之前能承受多少次重试和拒绝。次数多一些，对偶尔弄错回答格式的模型更有帮助；但遇到做不到的任务，也会多花一些步骤。",
+        "standard": "标准",
+        "patient": "耐心",
+        "persistent": "坚持"
       },
       "permission_mode": {
         "label": "常规操作",
@@ -1528,8 +1536,26 @@
         "label": "选中文本时显示工具栏"
       },
       "selection_actions_list": {
-        "description": "选择页面工具栏中显示哪些本地文本操作。",
+        "description": "添加、重命名、排序或删除页面工具栏中的操作。",
         "label": "划词操作列表"
+      },
+      "selection_actions_editor": {
+        "enable": "在工具栏中显示",
+        "label_field": "名称",
+        "label_placeholder": "操作名称",
+        "instruction_field": "指令",
+        "instruction_placeholder": "希望模型对选中文本做什么？",
+        "add": "添加操作",
+        "save": "保存",
+        "cancel": "取消",
+        "edit": "编辑",
+        "delete": "删除",
+        "move_up": "上移",
+        "move_down": "下移",
+        "restore_defaults": "恢复默认",
+        "builtin_badge": "内置",
+        "custom_badge": "自定义",
+        "empty": "还没有操作。添加后会在选中文本时显示。"
       },
       "selection_actions_min_chars": {
         "description": "短于此长度的选中文本将不予显示。",

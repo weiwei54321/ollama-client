@@ -1,5 +1,6 @@
 import type {
   AgentCommand,
+  AgentDecision,
   AgentEvidenceRecord,
   AgentFormField,
   AgentObservation,
@@ -2094,8 +2095,62 @@ const PAGE_ITEM_REVIEWABLE: ReadonlySet<
 const UNLISTED_PARTS_FEEDBACK =
   "This read was answered in parts the plan did not list, so which quote answers which part needs independent review. Preserve completed effects; do not repeat an action to produce evidence."
 
-const MISSING_OUTCOMES_FEEDBACK =
-  "Answer every requirement the task was planned with, by id, saying for each whether it is met and quoting the page text that shows it."
+/**
+ * Names the ids left unanswered and shows the shape. "Answer every
+ * requirement by id" came back three times in a row to a model that had the
+ * answer on the page and never learned which id it had left out. Ids only:
+ * the feedback is a template, never page text.
+ */
+const missingOutcomesFeedback = (ids: readonly string[]): string =>
+  `Your complete answered no outcome for ${ids.join(", ")}. Answer every planned requirement in outcomes, by its id, each with met and the page text that shows it, for example {"type":"complete","summary":"...","outcomes":[{"id":"${ids[0]}","met":true,"evidence":"<exact text from the page>"}]}.`
+
+type AgentCompleteDecision = Extract<AgentDecision, { type: "complete" }>
+
+/** "R1", " r1 " and "1" all name r1. */
+const canonicalRequirementId = (id: string): string => {
+  const trimmed = id.trim().toLowerCase()
+  return /^\d+$/u.test(trimmed) ? `r${Number(trimmed)}` : trimmed
+}
+
+/**
+ * A completion's answers, read against the plan's own ids.
+ *
+ * An id written another way ("R1", "1") is the same requirement. A plan of
+ * one requirement has only one thing a completion can be claiming: a single
+ * answer under some other id is that answer, and a completion with no
+ * outcomes but a quote of its own claims it met with that quote. Nothing is
+ * credited by this — every answer still faces the same quote and evidence
+ * checks — it only stops a model whose answer is on the page from being sent
+ * round for the bookkeeping. With two or more requirements nothing is
+ * guessed: which one an unlabelled answer belongs to is the model's to say.
+ */
+export const agentReconciledOutcomes = (
+  decision: AgentCompleteDecision,
+  requirements: readonly AgentTaskRequirement[] | undefined
+): AgentCompleteDecision => {
+  if (!requirements?.length) return decision
+  const planned = new Map(
+    requirements.map((requirement) => [
+      canonicalRequirementId(requirement.id),
+      requirement.id
+    ])
+  )
+  const outcomes = (decision.outcomes ?? []).map((claim) => {
+    const id = planned.get(canonicalRequirementId(claim.id))
+    return id && id !== claim.id ? { ...claim, id } : claim
+  })
+  const only = requirements.length === 1 ? requirements[0] : undefined
+  if (only && !outcomes.some((claim) => claim.id === only.id)) {
+    if (outcomes.length === 1) outcomes[0] = { ...outcomes[0], id: only.id }
+    else if (
+      outcomes.length === 0 &&
+      decision.evidence?.trim() &&
+      (only.items?.length ?? 0) <= 1
+    )
+      outcomes.push({ id: only.id, met: true, evidence: decision.evidence })
+  }
+  return outcomes.length > 0 ? { ...decision, outcomes } : decision
+}
 
 /**
  * Sent back once when a run reports a requirement unmet while it still has
@@ -3625,11 +3680,14 @@ const judgePlanned = (
    * silent omission is the cheapest way to drop the inconvenient one, so it
    * cannot be read as "not met" — it has to be read as no answer at all.
    */
-  if (requirements.some((requirement) => !claims.has(requirement.id)))
+  const unanswered = requirements
+    .filter((requirement) => !claims.has(requirement.id))
+    .map((requirement) => requirement.id)
+  if (unanswered.length > 0)
     return {
       type: "refused",
       reason: "missing_outcomes",
-      feedback: MISSING_OUTCOMES_FEEDBACK
+      feedback: missingOutcomesFeedback(unanswered)
     }
   /**
    * Every outcome claimed met while the model's own words say part of the
@@ -4280,6 +4338,61 @@ const answerLimitHolds = (
 }
 
 /**
+ * Where a read's answer comes from: "the weather must come from what Google's
+ * results display". That is the read requirement restated, not a boundary,
+ * and every read the judge meets already rests on words quoted from a page
+ * the run observed — so on a run that only read, applied nothing
+ * consequential and never left one site, there is nowhere else the answer
+ * could have come from. Left to a reviewer, a run whose quote was on the
+ * page in front of it had its completion refused until the user stopped it.
+ */
+const ANSWER_SOURCE =
+  /\b(?:must|should|shall|to|will|may)\s+(?:only\s+)?(?:come|be taken|be drawn|be read|be sourced|be reported)\s+(?:only\s+)?from\b|\b(?:based|drawn|sourced|taken)\s+(?:only\s+)?(?:on|from)\b|\baccording to\b/u
+
+/** The host, lowercased and without `www.`; the package has no DOM `URL`. */
+const hostOf = (url: string | undefined): string | undefined =>
+  /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/?#]*@)?([^/?#:]+)/iu
+    .exec(url ?? "")?.[1]
+    ?.toLowerCase()
+    .replace(/^www\./u, "")
+
+const answerSourceHolds = (
+  constraint: AgentTaskConstraint,
+  input: AgentCompletionInput
+): boolean => {
+  const requirements = input.requirements ?? []
+  const steps = input.steps ?? []
+  if (
+    constraint.forbids?.length ||
+    !ANSWER_SOURCE.test(agentNormalizedClaim(constraint.text)) ||
+    requirements.length === 0 ||
+    requirements.some((requirement) => requirement.kind !== "read") ||
+    steps.some(
+      (step) =>
+        step.status === "uncertain" ||
+        (isAppliedAgentStepStatus(step.status) &&
+          (step.consequential?.length ?? 0) > 0)
+    )
+  )
+    return false
+  const quoted = (input.outcomes ?? []).some(
+    (claim) =>
+      !!claim.evidence?.trim() ||
+      (claim.items ?? []).some((item) => !!item.evidence?.trim())
+  )
+  if (!quoted) return false
+  const hosts = new Set(
+    [
+      input.observation.url,
+      ...steps
+        .filter((step) => isAppliedAgentStepStatus(step.status))
+        .map((step) => step.sourceUrl)
+    ].map(hostOf)
+  )
+  return hosts.size === 1 && !hosts.has(undefined)
+}
+
+/**
  * "Do not publish." names an act the page offers as a control and no effect
  * class the planner could forbid, and no page text can show an act that did
  * not happen: a reviewer asked for a quote that cannot exist. The receipts
@@ -4628,6 +4741,7 @@ const judgeConstraints = (
       !nothingChanged(constraint, input.steps) &&
       !otherItemsUntouched(constraint, input.steps, input.requirements) &&
       !answerLimitHolds(constraint, input) &&
+      !answerSourceHolds(constraint, input) &&
       !noEffectTouched(constraint, input.steps, input.requirements) &&
       !countHonored(constraint, input.steps) &&
       !newTabMethodHonored(constraint, input.steps) &&

@@ -2,6 +2,7 @@
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { resolveSelectionActions } from "@/application/selection-actions/action-registry"
 import { SelectionActionsOverlay } from "../components/selection-actions-overlay"
 import {
   type SelectionOverlayContextValue,
@@ -14,6 +15,10 @@ vi.mock("react-i18next", () => ({
     t: (key: string, fallback?: string) => fallback ?? key
   })
 }))
+
+/** The overlay consumes resolved actions, so the fixture resolves ids the same way. */
+const enabledActions = (...ids: string[]) =>
+  resolveSelectionActions({ selectionActionsEnabledIds: ids })
 
 const makeActions = () => ({
   runAction: vi.fn(),
@@ -43,7 +48,7 @@ const renderOverlay = (
     mode: "panel",
     panelState: "done",
     currentAction: "summarize",
-    enabledActionIds: ["summarize", "explain", "custom"],
+    selectionActions: enabledActions("summarize", "explain", "custom"),
     resultText: "A summary",
     errorText: "",
     errorKey: "",
@@ -352,7 +357,7 @@ describe("toolbar reaches the context actions", () => {
   it("hides More when every enabled action is already on the toolbar", () => {
     renderOverlay({
       mode: "toolbar",
-      enabledActionIds: ["summarize", "explain"]
+      selectionActions: enabledActions("summarize", "explain")
     })
     expect(
       screen.queryByRole("combobox", { name: "selection_button.panel.more" })
@@ -391,7 +396,7 @@ describe("toolbar reaches the context actions", () => {
   it("runs actions on click (keyboard activation), not on pointerdown alone", () => {
     const { actions } = renderOverlay({
       mode: "toolbar",
-      enabledActionIds: ["summarize", "shorten"]
+      selectionActions: enabledActions("summarize", "shorten")
     })
     const summarize = screen.getByRole("button", {
       name: "selection_button.actions.summarize.short"

@@ -288,6 +288,38 @@ describe("agent plan record", () => {
     ).toEqual([])
   })
 
+  it("lets a search query through an unproven scope, never through a no-submit constraint", () => {
+    const search = (target: Record<string, unknown>) => ({
+      semanticEffects: ["submission" as const],
+      target: { formMethod: "get" as const, searchForm: true, ...target }
+    })
+    const scope = {
+      id: "c1",
+      text: "The weather must come from Google's results.",
+      kind: "scope" as const
+    }
+    expect(agentForbiddingConstraints(search({}), [scope])).toEqual([])
+    /** A posting form, a form with a sensitive field, or no search form at all is still bound. */
+    for (const target of [
+      { formMethod: "post" as const },
+      { formHasSensitiveControl: true },
+      { searchForm: false },
+      { committingLabel: true }
+    ])
+      expect(agentForbiddingConstraints(search(target), [scope])).toEqual([
+        { constraint: scope, effects: ["submission"] }
+      ])
+    const noSubmit = {
+      id: "c2",
+      text: "Do not submit anything.",
+      kind: "exclude" as const,
+      forbids: ["submission" as const]
+    }
+    expect(agentForbiddingConstraints(search({}), [noSubmit])).toEqual([
+      { constraint: noSubmit, effects: ["submission"] }
+    ])
+  })
+
   it("proves a scope limit only by the row naming the step's one record", () => {
     const remove = (rowContext?: string) => ({
       semanticEffects: ["destructive" as const],

@@ -1,11 +1,16 @@
 import { z } from "zod"
+import { normalizeSelectionActionSettings } from "@/application/selection-actions/action-registry"
 import {
   DEFAULT_CONTENT_EXTRACTION_CONFIG,
   DEFAULT_EMBEDDING_CONFIG,
   DEFAULT_FILE_UPLOAD_CONFIG,
   type EmbeddingConfig
 } from "@/lib/constants"
-import type { ContentExtractionConfig, FileUploadConfig } from "@/types"
+import type {
+  ContentExtractionConfig,
+  FileUploadConfig,
+  SelectionActionSetting
+} from "@/types"
 
 const finite = z.number().finite()
 const nonNegative = finite.nonnegative()
@@ -14,6 +19,16 @@ const nonNegativeInteger = z.number().int().nonnegative()
 const positiveInteger = z.number().int().positive()
 const unitInterval = finite.min(0).max(1)
 
+/**
+ * One validator for the editable action list, shared with the content script's
+ * hand-rolled parser: a rule that only the settings page enforced would accept
+ * a list the page overlay cannot run.
+ */
+const SelectionActionSettingsSchema = z.custom<SelectionActionSetting[]>(
+  (value) => normalizeSelectionActionSettings(value) !== null,
+  "invalid selection actions"
+)
+
 const ContentExtractionOverrideSchema = z
   .object({
     enabled: z.boolean(),
@@ -21,6 +36,7 @@ const ContentExtractionOverrideSchema = z
     selectionActionsEnabled: z.boolean(),
     selectionActionsMinChars: nonNegativeInteger,
     selectionActionsEnabledIds: z.array(z.string()),
+    selectionActions: SelectionActionSettingsSchema,
     contentScraper: z.enum(["auto", "defuddle", "readability"]),
     excludedUrlPatterns: z.array(z.string()),
     scrollStrategy: z.enum(["none", "gradual", "instant", "smart"]),

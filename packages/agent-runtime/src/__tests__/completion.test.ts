@@ -1,4 +1,5 @@
 import type {
+  AgentDecision,
   AgentEvidenceRecord,
   AgentObservation,
   AgentTaskConstraint,
@@ -7,6 +8,7 @@ import type {
 import { describe, expect, it } from "vitest"
 import {
   agentEffectChangesPage,
+  agentReconciledOutcomes,
   agentRefusesMissingPageText,
   judgeAgentCompletion
 } from "../completion"
@@ -990,14 +992,116 @@ describe("judgeAgentCompletion with planned requirements", () => {
    * an unanswered requirement is no answer rather than a quiet "not met".
    */
   it("refuses a completion that leaves a requirement unanswered", () => {
-    expect(
-      judgeAgentCompletion({
-        steps: [fieldEdit],
-        observation: partialForm,
-        requirements,
-        outcomes: [{ id: "r1", met: true, evidence: "Name: Alice" }]
+    const judged = judgeAgentCompletion({
+      steps: [fieldEdit],
+      observation: partialForm,
+      requirements,
+      outcomes: [{ id: "r1", met: true, evidence: "Name: Alice" }]
+    })
+    expect(judged).toMatchObject({
+      type: "refused",
+      reason: "missing_outcomes"
+    })
+    /** The refusal names the id left out, so the model can tell which. */
+    expect(judged.type === "refused" && judged.feedback).toContain(
+      "no outcome for r2"
+    )
+  })
+
+  describe("reading a completion's answers against the plan's ids", () => {
+    const complete = (
+      fields: Partial<Extract<AgentDecision, { type: "complete" }>>
+    ): Extract<AgentDecision, { type: "complete" }> => ({
+      type: "complete",
+      summary: "Tomorrow: 24°C, 20% rain.",
+      ...fields
+    })
+    const one = [
+      { id: "r1", text: "Report tomorrow's weather.", kind: "read" as const }
+    ]
+
+    it("reads an id written another way as the planned one", () => {
+      expect(
+        agentReconciledOutcomes(
+          complete({ outcomes: [{ id: " R1 ", met: true, evidence: "24°C" }] }),
+          one
+        ).outcomes
+      ).toEqual([{ id: "r1", met: true, evidence: "24°C" }])
+      expect(
+        agentReconciledOutcomes(
+          complete({
+            outcomes: [
+              { id: "1", met: true, evidence: "24°C" },
+              { id: "2", met: false }
+            ]
+          }),
+          [...one, { id: "r2", text: "Report the wind.", kind: "read" }]
+        ).outcomes?.map((claim) => claim.id)
+      ).toEqual(["r1", "r2"])
+    })
+
+    it("gives a one-requirement plan its only answer, or the completion's own quote", () => {
+      expect(
+        agentReconciledOutcomes(
+          complete({
+            outcomes: [{ id: "weather", met: true, evidence: "24°C" }]
+          }),
+          one
+        ).outcomes
+      ).toEqual([{ id: "r1", met: true, evidence: "24°C" }])
+      expect(
+        agentReconciledOutcomes(complete({ evidence: "降雨機率 20%" }), one)
+          .outcomes
+      ).toEqual([{ id: "r1", met: true, evidence: "降雨機率 20%" }])
+      /** No quote at all claims nothing, and is still sent back. */
+      expect(
+        agentReconciledOutcomes(complete({}), one).outcomes
+      ).toBeUndefined()
+    })
+
+    it("guesses nothing for a plan of two or more", () => {
+      const two = [
+        ...one,
+        { id: "r2", text: "Report the wind.", kind: "read" as const }
+      ]
+      expect(
+        agentReconciledOutcomes(complete({ evidence: "24°C" }), two).outcomes
+      ).toBeUndefined()
+      expect(
+        agentReconciledOutcomes(
+          complete({
+            outcomes: [{ id: "weather", met: true, evidence: "24°C" }]
+          }),
+          two
+        ).outcomes
+      ).toEqual([{ id: "weather", met: true, evidence: "24°C" }])
+    })
+
+    it("still judges the reconciled answer on its quote", () => {
+      const judged = judgeAgentCompletion({
+        steps: [],
+        observation: observation({ visibleText: "明天 24°C 降雨機率 20%" }),
+        requirements: one,
+        evidenceLedger: [
+          { ...observedFact("明天 24°C 降雨機率 20%"), requirementId: "r1" }
+        ],
+        outcomes: agentReconciledOutcomes(
+          complete({ evidence: "明天 24°C 降雨機率 20%" }),
+          one
+        ).outcomes
       })
-    ).toMatchObject({ type: "refused", reason: "missing_outcomes" })
+      expect(judged).toMatchObject({ type: "accepted" })
+      const invented = judgeAgentCompletion({
+        steps: [],
+        observation: observation({ visibleText: "明天 24°C 降雨機率 20%" }),
+        requirements: one,
+        outcomes: agentReconciledOutcomes(
+          complete({ evidence: "明天 30°C 晴天" }),
+          one
+        ).outcomes
+      })
+      expect(invented).toMatchObject({ type: "refused" })
+    })
   })
 
   /** Claiming an outcome costs a quotation the page actually carries. */
@@ -1387,6 +1491,65 @@ describe("judgeAgentCompletion with planned requirements", () => {
     )
     expect(judge("Do not open any other pages.", 1)).toMatchObject(review)
     expect(judge("Leave every other field unchanged.", 2)).toMatchObject(review)
+  })
+
+  it("holds where a read-only answer comes from when the run stayed on one site", () => {
+    const weather = "萬華區 19 °C 降雨機率： 35% 濕度： 76%"
+    const read = (
+      text: string,
+      steps: AgentStepReadout[] = [],
+      kind: "scope" | "exclude" = "scope"
+    ) =>
+      judgeAgentCompletion({
+        steps,
+        evidenceLedger: [{ ...observedFact(weather), requirementId: "r1" }],
+        observation: observation({
+          url: "https://www.google.com/search?q=weather",
+          visibleText: weather
+        }),
+        requirements: [
+          { id: "r1", text: "Report today's weather.", kind: "read" }
+        ],
+        constraints: [{ id: "c1", text, kind }],
+        outcomes: [{ id: "r1", met: true, evidence: weather }]
+      })
+    const review = { review: { constraintIds: ["c1"] } }
+    const source =
+      "The reported weather details must come from what the Google search results display."
+    expect(read(source)).toMatchObject({ type: "accepted" })
+    /** Typing the query in the search box is a routine change, not a consequential one. */
+    expect(
+      read(source, [
+        step({
+          sequence: 1,
+          mutating: true,
+          consequential: [],
+          sourceUrl: "https://www.google.com/"
+        })
+      ])
+    ).toMatchObject({ type: "accepted" })
+    /** A run that read on another site could have taken the answer from there. */
+    expect(
+      read(source, [
+        step({
+          sequence: 1,
+          mutating: false,
+          sourceUrl: "https://weather.example.com/today"
+        })
+      ])
+    ).toMatchObject(review)
+    /** Something consequential happened, so the constraint may bound more than the answer. */
+    expect(
+      read(source, [
+        step({
+          sequence: 1,
+          consequential: ["submission" as const],
+          sourceUrl: "https://www.google.com/"
+        })
+      ])
+    ).toMatchObject(review)
+    /** A scope that is not about where the answer comes from still goes to review. */
+    expect(read("Only read the first three results.")).toMatchObject(review)
   })
 
   it("holds an exclusion and a bound on what a read-only answer rests on", () => {

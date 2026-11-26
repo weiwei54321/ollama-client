@@ -97,6 +97,7 @@
       "command_refused": "Das Modell nannte wiederholt Bedienelemente, die die Seite nicht anbietet – verborgen, außerhalb des Bildschirms oder bereits verschwunden. Scrollen Sie zuerst zum Gewünschten oder versuchen Sie ein Modell, das Seiten sorgfältiger liest.",
       "goal_failed": "Das Modell meldet, dass es dies nicht kann. Formulieren Sie das Ziel klarer oder wählen Sie ein anderes Modell.",
       "invalid_decision": "Das Modell antwortete wiederholt in einer unbrauchbaren Form. Ein größeres Modell mit Tool-Unterstützung hilft meist.",
+      "plan_unsupported": "Der Agent konnte seinen Plan nicht mit Ihren eigenen Worten verknüpfen und hat daher nicht begonnen. Formulieren Sie die Anfrage neu und nennen Sie jede gewünschte Angabe ausdrücklich.",
       "model_unavailable": "Das Modell war nicht erreichbar. Prüfen Sie, ob der Anbieter läuft, und starten Sie erneut.",
       "observation_failed": "Die Seite konnte nicht gelesen werden. Laden Sie sie neu, achten Sie darauf, dass es keine Browser- oder Store-Seite ist, und versuchen Sie es erneut.",
       "policy_blocked": "Der Lauf verlangte etwas, das die Richtlinie ablehnt. Wählen Sie ein Ziel ohne diesen Schritt oder führen Sie ihn selbst aus.",
@@ -215,6 +216,13 @@
         "auto": "Wenn der Schritt eines braucht",
         "always": "Bei jedem Schritt",
         "never": "Nie"
+      },
+      "persistence": {
+        "label": "Ausdauer",
+        "description": "Wie viele Wiederholungen und Ablehnungen ein Lauf verkraftet, bevor er aufgibt oder Sie fragt. Mehr Versuche helfen Modellen, die gelegentlich das Antwortformat verfehlen, und kosten bei unlösbaren Aufgaben mehr Schritte.",
+        "standard": "Standard",
+        "patient": "Geduldig",
+        "persistent": "Hartnäckig"
       },
       "permission_mode": {
         "label": "Routineaktionen",
@@ -1528,8 +1536,26 @@
         "label": "Symbolleiste bei Textauswahl anzeigen"
       },
       "selection_actions_list": {
-        "description": "Wähle aus, welche lokalen Text-Aktionen in der Seitenleiste erscheinen.",
+        "description": "Aktionen der Seitensymbolleiste hinzufügen, umbenennen, sortieren oder entfernen.",
         "label": "Liste der Auswahl-Aktionen"
+      },
+      "selection_actions_editor": {
+        "enable": "In der Symbolleiste anzeigen",
+        "label_field": "Name",
+        "label_placeholder": "Name der Aktion",
+        "instruction_field": "Anweisung",
+        "instruction_placeholder": "Was soll das Modell mit dem ausgewählten Text tun?",
+        "add": "Aktion hinzufügen",
+        "save": "Speichern",
+        "cancel": "Abbrechen",
+        "edit": "Bearbeiten",
+        "delete": "Löschen",
+        "move_up": "Nach oben",
+        "move_down": "Nach unten",
+        "restore_defaults": "Standard wiederherstellen",
+        "builtin_badge": "Integriert",
+        "custom_badge": "Eigene",
+        "empty": "Noch keine Aktionen. Eine hinzugefügte Aktion erscheint bei einer Textauswahl."
       },
       "selection_actions_min_chars": {
         "description": "Auswahlen, die kürzer als dieser Wert sind, bleiben ausgeblendet.",

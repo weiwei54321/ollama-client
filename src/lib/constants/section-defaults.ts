@@ -163,6 +163,16 @@ export const SECTION_DEFAULTS: Record<string, SectionDefault[]> = {
       storageKey: BROWSER.CONTENT_EXTRACTION_CONFIG,
       field: "selectionActionsMinChars",
       value: DEFAULT_CONTENT_EXTRACTION_CONFIG.selectionActionsMinChars
+    },
+    {
+      storageKey: BROWSER.CONTENT_EXTRACTION_CONFIG,
+      field: "selectionActionsEnabledIds",
+      value: DEFAULT_CONTENT_EXTRACTION_CONFIG.selectionActionsEnabledIds
+    },
+    {
+      storageKey: BROWSER.CONTENT_EXTRACTION_CONFIG,
+      field: "selectionActions",
+      value: DEFAULT_CONTENT_EXTRACTION_CONFIG.selectionActions
     }
   ],
   "content-extraction-timeouts": [

@@ -7,6 +7,7 @@ import {
   useRef,
   useState
 } from "react"
+import { resolveSelectionActions } from "@/application/selection-actions/action-registry"
 import type { SelectionActionId } from "@/application/selection-actions/types"
 import { SelectionActionsOverlay } from "@/features/selection-actions/components/selection-actions-overlay"
 import {
@@ -163,6 +164,15 @@ export function SelectionOverlayApp({
   }, [container, capture])
 
   // ── Handlers ─────────────────────────────────────────────────────────
+  /**
+   * The user's list, resolved once per render. Editing it in Settings while the
+   * overlay is open changes this array on the next storage refresh, so the
+   * toolbar and the panel never disagree about what an action says.
+   */
+  const selectionActions = resolveSelectionActions(config)
+  const resolveAction = (actionId: SelectionActionId) =>
+    selectionActions.find((action) => action.id === actionId)
+
   const scheduleStart = () => {
     window.clearTimeout(startTimerRef.current)
     startTimerRef.current = window.setTimeout(startStream, 0)
@@ -172,7 +182,7 @@ export function SelectionOverlayApp({
     showNotice(null)
     dispatch({ type: "action.open", actionId })
 
-    if (actionId !== "custom") {
+    if (!resolveAction(actionId)?.promptRequired) {
       scheduleStart()
     }
   }
@@ -183,6 +193,7 @@ export function SelectionOverlayApp({
     streamPortRef.current = startSelectionActionStream({
       capture,
       state: stateRef.current,
+      action: resolveAction(stateRef.current.currentAction),
       panelModel,
       panelProviderId,
       dispatch,
@@ -298,11 +309,6 @@ export function SelectionOverlayApp({
   }
 
   // ── Derived props ────────────────────────────────────────────────────
-  const enabledActionIds = (
-    config.selectionActionsEnabledIds?.length
-      ? config.selectionActionsEnabledIds
-      : ["summarize", "explain", "custom"]
-  ) as SelectionActionId[]
 
   const hasResult = state.panelState === "done" && !!state.resultText.trim()
   const canReplace = hasResult && !applied && (capture?.canReplace ?? false)
@@ -319,7 +325,7 @@ export function SelectionOverlayApp({
     mode: state.mode,
     panelState: state.panelState,
     currentAction: state.currentAction,
-    enabledActionIds,
+    selectionActions,
     resultText: state.resultText,
     originalText: capture?.text ?? "",
     errorText: state.errorText,

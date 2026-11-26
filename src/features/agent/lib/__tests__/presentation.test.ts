@@ -1,8 +1,10 @@
 import type { AgentStepRecord } from "@ollama-client/contracts"
 import { describe, expect, it } from "vitest"
 import {
+  AGENT_LOG_TEXT_LIMIT,
   AGENT_PAGE_TEXT_LIMIT,
   agentActionLabel,
+  agentFailureMessageKey,
   agentPlainText,
   currentAgentAction,
   toAgentWorkLog
@@ -177,7 +179,8 @@ describe("Agent presentation", () => {
     expect(log[0].detailLabel?.key).toBe("agent.step_status.uncertain")
   })
 
-  it("keeps model-facing refusal feedback out of the work log", () => {
+  it("shows why a step was refused, whole", () => {
+    const summary = `Constraint c1 requires review; ${"the requested scope has no deterministic support. ".repeat(20)}`
     const [row] = toAgentWorkLog([
       {
         runId: "run-1",
@@ -187,16 +190,28 @@ describe("Agent presentation", () => {
         at: 1,
         verification: {
           outcome: "negative",
-          evidence: {
-            kind: "completion",
-            summary: "Copy ONLY an exact phrase from observation text",
-            observedAt: 1
-          }
+          evidence: { kind: "completion", summary, observedAt: 1 }
         }
       }
     ])
-    expect(row.detail).toBeUndefined()
+    expect(summary.length).toBeGreaterThan(AGENT_LOG_TEXT_LIMIT)
+    expect(row.detail).toBe(summary.trim())
     expect(row.detailLabel?.key).toBe("agent.work_log.action_needs_review")
+  })
+
+  it("does not tell the user to change models for a plan the grounding check refused", () => {
+    expect(
+      agentFailureMessageKey({
+        code: "invalid_decision",
+        malformed: "plan_unsupported"
+      })
+    ).toBe("agent.failure.plan_unsupported")
+    expect(
+      agentFailureMessageKey({
+        code: "invalid_decision",
+        malformed: "arguments_not_json"
+      })
+    ).toBe("agent.failure.invalid_decision")
   })
 
   it("labels editing and drag steps without echoing what was typed", () => {

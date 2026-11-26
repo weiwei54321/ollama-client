@@ -1,11 +1,13 @@
 import {
   AGENT_FIRST_TOKEN_IDLE_MS,
+  AGENT_RUN_LIMITS,
   type AgentCancellationSignal,
   type AgentCompletionReviewPort,
   type AgentFinding,
   type AgentHistoryEntry,
   type AgentInspectionFocus,
   type AgentModelPort,
+  type AgentRunLimits,
   type AgentVerificationResult,
   type AgentVisionPolicy,
   type AgentVisitedPage,
@@ -17,7 +19,10 @@ import {
   agentTabScope,
   projectAgentWorkflow
 } from "@ollama-client/agent-runtime"
-import type { AgentEvidenceRecord } from "@ollama-client/contracts"
+import type {
+  AgentEvidenceRecord,
+  AgentMalformedReason
+} from "@ollama-client/contracts"
 import {
   type AgentDecision,
   type AgentObservation,
@@ -104,8 +109,11 @@ type StreamChunkMetrics = NonNullable<
   Parameters<Parameters<LLMProvider["streamChat"]>[1]>[0]["metrics"]
 >
 
-const MAX_RETRIES_PER_DECISION = 2
-const MAX_MALFORMED_PER_RUN = 5
+/**
+ * The bounds an unconfigured port keeps: what every run used before the user
+ * could choose. The extension's composition passes the user's choice.
+ */
+const UNCONFIGURED_LIMITS = AGENT_RUN_LIMITS.standard
 
 /** The commands only a model that was shown a screenshot may use. */
 const VISUAL_COMMAND_TYPES = ["click_point", "zoom"] as const
@@ -729,6 +737,7 @@ const decisionPrompt = (input: {
   visual?: AgentVisualAccess
   /** The run's resolved window; the page is trimmed to fit inside it. */
   window: number
+  limits?: AgentRunLimits
 }): string => {
   const remaining = agentRemainingBudget(input.state)
   const contextTokens = input.window * AGENT_HISTORY_SHARE
@@ -901,7 +910,7 @@ const decisionPrompt = (input: {
   const { chars, maxChars } = agentPageBudget(
     JSON.stringify(envelope),
     input.window,
-    agentResponseTokens(input.window, input.observation),
+    agentResponseTokens(input.window, input.observation, input.limits),
     input.screenshot !== undefined,
     agentVisualAccessPrompt(input.visual, input.screenshot !== undefined)
   )
@@ -994,14 +1003,15 @@ const acceptsLongText = (observation: AgentObservation): boolean =>
 
 const agentResponseTokens = (
   window: number,
-  observation?: AgentObservation
+  observation?: AgentObservation,
+  limits?: AgentRunLimits
 ): number =>
   Math.max(
     256,
     Math.min(
       Math.floor(window * AGENT_RESPONSE_SHARE),
       observation && !acceptsLongText(observation)
-        ? AGENT_SHORT_RESPONSE_TOKENS
+        ? (limits?.shortResponseTokens ?? AGENT_SHORT_RESPONSE_TOKENS)
         : AGENT_LONG_RESPONSE_TOKENS
     )
   )
@@ -1136,6 +1146,7 @@ const collectDecision = async (input: {
   measured: (telemetry: AgentStepTelemetry) => void
   thought?: (thinking: string | undefined) => void
   window: number
+  limits?: AgentRunLimits
 }): Promise<AgentDecision> => {
   await assertCurrentProviderEnabled(
     input.provider,
@@ -1150,12 +1161,22 @@ const collectDecision = async (input: {
    * without bound.
    */
   let reasoning = ""
+  /**
+   * Whether any prose arrived, kept as a flag rather than the text: a model
+   * that answers in sentences instead of a call is told so, and the
+   * sentences themselves may be quoting the page.
+   */
+  let answeredWithText = false
   const prompt = decisionPrompt(input)
   let streamError: ChatStreamMessage["error"]
   const scoped = providerSignal(input.signal)
   const withScreenshot = input.screenshot !== undefined
   const numCtx = agentContextWindow(input.window)
-  const numPredict = agentResponseTokens(input.window, input.observation)
+  const numPredict = agentResponseTokens(
+    input.window,
+    input.observation,
+    input.limits
+  )
   const thinking = agentThinkingFields(input.reasoningEffort)
   /**
    * Measured here because this is the only place that can see it. The chunk
@@ -1204,6 +1225,7 @@ const collectDecision = async (input: {
         if (chunk.error) {
           streamError = chunk.error
         }
+        if (chunk.delta?.trim()) answeredWithText = true
         for (const call of chunk.toolCalls ?? []) calls.set(call.id, call)
       },
       scoped.signal
@@ -1247,6 +1269,7 @@ const collectDecision = async (input: {
     input.observation,
     {
       screenshot: withScreenshot,
+      answeredWithText,
       ...(input.visual ? { visual: input.visual } : {})
     }
   )
@@ -1276,10 +1299,13 @@ const retryUntilWellFormed = async (input: {
   visual?: AgentVisualAccess
   signal: AgentCancellationSignal
   malformedByRun: Map<string, number>
+  /** Why each run's last charged malformed answer was refused. */
+  malformedReasonByRun: Map<string, AgentMalformedReason>
+  limits: AgentRunLimits
   report: (telemetry: AgentStepTelemetry | undefined) => void
   thought?: (thinking: string | undefined) => void
 }): Promise<AgentDecision> => {
-  const { malformedByRun, state, signal } = input
+  const { malformedByRun, malformedReasonByRun, state, signal } = input
   let feedback: string | undefined
   /**
    * Accumulated rather than overwritten: a malformed answer still spent the
@@ -1319,17 +1345,19 @@ const retryUntilWellFormed = async (input: {
   let retries = 0
   const startedAt = Date.now()
   try {
-    return await runAgentModelRequest({
+    const decision = await runAgentModelRequest({
       state,
       signal,
-      malformedRetries: MAX_RETRIES_PER_DECISION,
+      malformedRetries: input.limits.decisionRetries,
+      providerRetries: input.limits.providerRetries,
       onMalformed(error) {
         feedback = error.feedback
         if (!error.charged) return true
         const malformed =
           (malformedByRun.get(state.id) ?? state.stall?.malformed ?? 0) + 1
         malformedByRun.set(state.id, malformed)
-        return malformed < MAX_MALFORMED_PER_RUN
+        if (error.reason) malformedReasonByRun.set(state.id, error.reason)
+        return malformed < input.limits.malformedPerRun
       },
       measured: (telemetry) => {
         spent = { ...spent, ...telemetry }
@@ -1345,6 +1373,15 @@ const retryUntilWellFormed = async (input: {
         })
       }
     })
+    /**
+     * A well-formed decision pays one malformed answer back. The bound is
+     * there to stop a model that cannot answer in this format, and one that
+     * slips now and then over a long run is not that model: a run failed on
+     * its fifth slip in forty steps with every other answer well formed.
+     */
+    const owed = malformedByRun.get(state.id) ?? state.stall?.malformed ?? 0
+    if (owed > 0) malformedByRun.set(state.id, owed - 1)
+    return decision
   } catch (error) {
     /**
      * Retries spent on a command the page refused: hand it on, and let the
@@ -1398,6 +1435,11 @@ export interface ProviderAgentModelPortOptions {
     signal?: AbortSignal
   ) => Promise<AgentModelCompatibility>
   allowExperimental?: boolean
+  /**
+   * The user's persistence, asked once per decision and per plan so a change
+   * applies to the next one. Absent keeps the standard bounds.
+   */
+  limits?: () => AgentRunLimits | Promise<AgentRunLimits>
   /** Planning silence tolerated before one retry; tests shorten it. */
   firstTokenIdleMs?: number
   /**
@@ -1416,6 +1458,14 @@ export const createProviderAgentModelPort = (
   options: ProviderAgentModelPortOptions
 ): AgentModelPort & AgentCompletionReviewPort => {
   const malformedByRun = new Map<string, number>()
+  const malformedReasonByRun = new Map<string, AgentMalformedReason>()
+  const limitsFor = async (): Promise<AgentRunLimits> => {
+    try {
+      return (await options.limits?.()) ?? UNCONFIGURED_LIMITS
+    } catch {
+      return UNCONFIGURED_LIMITS
+    }
+  }
   /**
    * Keyed by run because one port serves every run in the worker, and read
    * once by the controller on the step it belongs to.
@@ -1778,11 +1828,13 @@ export const createProviderAgentModelPort = (
           return await attempt(signal, previous)
         }
       }
+      const limits = await limitsFor()
       try {
         return await runAgentModelRequest({
           state,
           signal,
-          malformedRetries: 1,
+          malformedRetries: limits.planRetries,
+          providerRetries: limits.providerRetries,
           request: (signal, error) => attemptWithIdleRetry(signal, error)
         })
       } catch (error) {
@@ -1816,12 +1868,20 @@ export const createProviderAgentModelPort = (
       signal
     ) {
       thinkingByRun.delete(state.id)
+      const limits = await limitsFor()
       if (
         (malformedByRun.get(state.id) ?? state.stall?.malformed ?? 0) >=
-        MAX_MALFORMED_PER_RUN
+        limits.malformedPerRun
       ) {
+        /**
+         * The budget was spent on earlier steps, so this step has no answer
+         * of its own to blame; the last refused one says what kept going
+         * wrong, which is what the run's failure has to name.
+         */
         throw new AgentDecisionFormatError(
-          "The Agent malformed-response budget is exhausted"
+          "The Agent malformed-response budget is exhausted",
+          undefined,
+          { reason: malformedReasonByRun.get(state.id) }
         )
       }
       const compatibility = await compatibilityFor(state, signal)
@@ -1860,6 +1920,8 @@ export const createProviderAgentModelPort = (
           : {}),
         signal,
         malformedByRun,
+        malformedReasonByRun,
+        limits,
         report: (telemetry) => {
           if (telemetry) telemetryByRun.set(state.id, telemetry)
           else telemetryByRun.delete(state.id)

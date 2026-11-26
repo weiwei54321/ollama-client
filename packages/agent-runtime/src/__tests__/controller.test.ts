@@ -432,6 +432,44 @@ describe("agent controller", () => {
     expect(harness.calls).not.toContain("decide")
   })
 
+  /**
+   * `invalid_decision` alone sent a chat model to relaunch the run on the
+   * same model; the reason says which mistake it kept making.
+   */
+  it("records why a malformed plan was refused", async () => {
+    const harness = createHarness({
+      plan: async () => {
+        throw new AgentMalformedDecisionError("bad plan", "arguments_not_json")
+      }
+    })
+
+    await harness.controller.start("run-1")
+
+    expect(harness.getState().error).toMatchObject({
+      code: "invalid_decision",
+      malformed: "arguments_not_json"
+    })
+  })
+
+  it("records why the last malformed decision was refused", async () => {
+    const harness = createHarness({
+      decide: async () => {
+        throw new AgentMalformedDecisionError(
+          "prose answer",
+          "text_instead_of_tool"
+        )
+      }
+    })
+
+    await harness.controller.start("run-1")
+
+    expect(harness.getState().error).toMatchObject({
+      code: "invalid_decision",
+      malformed: "text_instead_of_tool"
+    })
+    expect(harness.getState().error?.message).toContain("text_instead_of_tool")
+  })
+
   it("preserves provider failures raised while planning", async () => {
     const providerFailure = Object.assign(
       new Error("private provider detail"),

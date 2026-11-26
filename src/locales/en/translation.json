@@ -97,6 +97,7 @@
       "command_refused": "The model kept naming controls the page does not offer — hidden, off-screen or already gone. Scroll to what you need first, or try a model that reads pages more carefully.",
       "goal_failed": "The model reported it cannot do this. Try a clearer goal, or a different model.",
       "invalid_decision": "The model kept answering in a form the run could not use. A larger or tool-calling model usually fixes this.",
+      "plan_unsupported": "The agent could not tie its plan to your own words, so it did not start. Try restating the request, naming each thing to report plainly.",
       "model_unavailable": "The model could not be reached. Check the provider is running, then start the run again.",
       "observation_failed": "The page could not be read. Reload it, make sure it is not a browser or store page, and try again.",
       "policy_blocked": "The run asked for something policy refuses. Set a goal that does not need it, or do that step yourself.",
@@ -215,6 +216,13 @@
         "auto": "When the step needs one",
         "always": "Every step",
         "never": "Never"
+      },
+      "persistence": {
+        "label": "Persistence",
+        "description": "How many retries and refusals a run absorbs before it gives up or asks you. More attempts help models that slip their answer format now and then, and spend more steps on a task that cannot be done.",
+        "standard": "Standard",
+        "patient": "Patient",
+        "persistent": "Persistent"
       },
       "permission_mode": {
         "label": "Routine actions",
@@ -1487,7 +1495,25 @@
       },
       "selection_actions_list": {
         "label": "Selection action list",
-        "description": "Choose which local text actions appear in the page toolbar."
+        "description": "Add, rename, reorder or remove the actions the page toolbar offers."
+      },
+      "selection_actions_editor": {
+        "enable": "Show in the toolbar",
+        "label_field": "Name",
+        "label_placeholder": "Action name",
+        "instruction_field": "Instruction",
+        "instruction_placeholder": "What should the model do with the selected text?",
+        "add": "Add action",
+        "save": "Save",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "delete": "Delete",
+        "move_up": "Move up",
+        "move_down": "Move down",
+        "restore_defaults": "Restore defaults",
+        "builtin_badge": "Built-in",
+        "custom_badge": "Custom",
+        "empty": "No actions yet. Add one and it appears when text is selected."
       },
       "scraper": {
         "label": "Content scraper",

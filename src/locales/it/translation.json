@@ -97,6 +97,7 @@
       "command_refused": "Il modello ha continuato a indicare controlli che la pagina non offre: nascosti, fuori schermo o già scomparsi. Scorri prima fino a ciò che ti serve, oppure prova un modello che legga le pagine con più attenzione.",
       "goal_failed": "Il modello ha dichiarato di non poterlo fare. Prova un obiettivo più chiaro o un altro modello.",
       "invalid_decision": "Il modello ha risposto ripetutamente in una forma inutilizzabile. Di solito basta un modello più grande con chiamata di strumenti.",
+      "plan_unsupported": "L'agente non è riuscito a collegare il piano alle tue parole, quindi non è partito. Riformula la richiesta indicando chiaramente ogni informazione da riportare.",
       "model_unavailable": "Il modello non è raggiungibile. Verifica che il provider sia attivo, poi riavvia.",
       "observation_failed": "Non è stato possibile leggere la pagina. Ricaricala, assicurati che non sia una pagina del browser o dello store e riprova.",
       "policy_blocked": "L'esecuzione ha chiesto qualcosa che la policy rifiuta. Scegli un obiettivo che non lo richieda oppure esegui tu quel passo.",
@@ -215,6 +216,13 @@
         "auto": "Quando il passo ne ha bisogno",
         "always": "A ogni passo",
         "never": "Mai"
+      },
+      "persistence": {
+        "label": "Perseveranza",
+        "description": "Quanti nuovi tentativi e rifiuti un'esecuzione sopporta prima di arrendersi o chiederti. Più tentativi aiutano i modelli che a volte sbagliano il formato della risposta, e costano più passaggi su un compito impossibile.",
+        "standard": "Standard",
+        "patient": "Paziente",
+        "persistent": "Tenace"
       },
       "permission_mode": {
         "label": "Azioni di routine",
@@ -1528,8 +1536,26 @@
         "label": "Mostra una barra degli strumenti quando selezioni del testo"
       },
       "selection_actions_list": {
-        "description": "Scegli quali azioni di testo locali appaiono nella barra degli strumenti della pagina.",
+        "description": "Aggiungi, rinomina, riordina o rimuovi le azioni della barra della pagina.",
         "label": "Elenco delle azioni di selezione"
+      },
+      "selection_actions_editor": {
+        "enable": "Mostra nella barra",
+        "label_field": "Nome",
+        "label_placeholder": "Nome dell'azione",
+        "instruction_field": "Istruzione",
+        "instruction_placeholder": "Cosa deve fare il modello con il testo selezionato?",
+        "add": "Aggiungi azione",
+        "save": "Salva",
+        "cancel": "Annulla",
+        "edit": "Modifica",
+        "delete": "Elimina",
+        "move_up": "Sposta su",
+        "move_down": "Sposta giù",
+        "restore_defaults": "Ripristina valori",
+        "builtin_badge": "Integrata",
+        "custom_badge": "Personalizzata",
+        "empty": "Nessuna azione. Quella che aggiungi compare quando selezioni del testo."
       },
       "selection_actions_min_chars": {
         "description": "Le selezioni più corte di questo valore restano nascoste.",

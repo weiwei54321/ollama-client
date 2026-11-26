@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { selectionActionLabel } from "../action-labels"
 import { useSelectionOverlay } from "../selection-overlay-context"
 import { PanelChangePreview } from "./panel-change-preview"
 import { PanelFooter } from "./panel-footer"
@@ -17,6 +18,7 @@ export function SelectionPanel() {
   const {
     panelState,
     currentAction,
+    selectionActions,
     isThinking,
     thinkingText,
     resultText,
@@ -51,7 +53,14 @@ export function SelectionPanel() {
     )?.focus({ preventScroll: true })
   }, [])
 
-  const actionLabel = t(`selection_button.actions.${currentAction}.label`)
+  const openedActionDefinition = selectionActions.find(
+    (action) => action.id === currentAction
+  )
+  const actionLabel = openedActionDefinition
+    ? selectionActionLabel(openedActionDefinition, t)
+    : currentAction
+  const needsTypedPrompt =
+    openedActionDefinition?.promptRequired ?? currentAction === "custom"
   const isStreaming = panelState === "streaming"
   const body = (() => {
     if (panelState === "error") {
@@ -108,7 +117,7 @@ export function SelectionPanel() {
         </header>
 
         <div className="sa-card-content">
-          {currentAction === "custom" && panelState === "open" && (
+          {needsTypedPrompt && panelState === "open" && (
             <form
               className="sa-custom-row"
               onSubmit={(e) => {

@@ -91,6 +91,8 @@ export const STORAGE_KEYS = {
     CONTEXT_WINDOW: "agent-context-window-v1",
     /** Whether the run may picture the page for a model that can see. */
     VISION: "agent-vision-v1",
+    /** How many retries and refusals a run absorbs before it gives up or asks. */
+    PERSISTENCE: "agent-persistence-v1",
     /** Which routine actions a new run may take without asking. */
     PERMISSION_MODE: "agent-permission-mode-v1",
     /** The model that independently reviews completions; absent means the run's own. */

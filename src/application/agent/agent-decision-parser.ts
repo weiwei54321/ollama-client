@@ -7,6 +7,7 @@ import {
 import {
   type AgentDecision,
   AgentDecisionSchema,
+  type AgentMalformedReason,
   type AgentObservation
 } from "@ollama-client/contracts"
 import { logger } from "@/lib/logger"
@@ -47,9 +48,13 @@ export class AgentDecisionFormatError extends AgentMalformedDecisionError {
   constructor(
     message: string,
     feedback?: string,
-    options: { charged?: boolean; refusedDecision?: AgentDecision } = {}
+    options: {
+      charged?: boolean
+      refusedDecision?: AgentDecision
+      reason?: AgentMalformedReason
+    } = {}
   ) {
-    super(message)
+    super(message, options.reason)
     this.name = "AgentDecisionFormatError"
     if (feedback) this.feedback = feedback
     this.charged = options.charged ?? true
@@ -59,6 +64,19 @@ export class AgentDecisionFormatError extends AgentMalformedDecisionError {
 
 const SHAPE_FEEDBACK =
   'Call the tool named agent_decision only. Action names are its type argument, not tool names. Use flat arguments, e.g. {"type":"click","ref":"e1"} or {"type":"ask_user","question":"Which account?"}.'
+
+/**
+ * The argument string did not parse, so the model is told that rather than
+ * which fields were missing: it sent them, inside JSON nothing could read.
+ * Most often the answer was cut off by the output limit, which is why the
+ * remedy is a shorter answer and not a more careful one.
+ */
+const ARGUMENTS_NOT_JSON_FEEDBACK =
+  'Your agent_decision arguments were not one complete JSON object, so none of the fields could be read. The answer may have been cut off by the output limit. Send a single short, flat JSON object with no comments or trailing commas, e.g. {"type":"click","ref":"e1"}.'
+
+/** Prose where a tool call belonged: the model is told it answered in text. */
+const TEXT_INSTEAD_OF_TOOL_FEEDBACK =
+  'You answered in text, which the agent cannot act on. Reply only by calling the tool named agent_decision with flat arguments, e.g. {"type":"click","ref":"e1"} or {"type":"ask_user","question":"Which account?"}. Put no explanation outside the tool call.'
 
 const STALE_FEEDBACK =
   "The page snapshot moved on. Use only the refs listed in the observation supplied with this request."
@@ -88,7 +106,7 @@ const visualRefusal = (
       visual
         ? agentVisualUnavailableSentence(visual.reason)
         : NO_SCREENSHOT_FEEDBACK,
-      { charged: false }
+      { charged: false, reason: "visual_unavailable" }
     )
   }
   if (!VISUAL_COMMANDS.has(type) || options.screenshot) return undefined
@@ -99,7 +117,7 @@ const visualRefusal = (
       : visual.available
         ? LOOK_FIRST_FEEDBACK
         : agentVisualUnavailableSentence(visual.reason),
-    { charged: false }
+    { charged: false, reason: "visual_unavailable" }
   )
 }
 
@@ -380,7 +398,8 @@ const resolveInspectRef = (
   }
   throw new AgentDecisionFormatError(
     "The agent decision named an inspect region by ref",
-    INSPECT_TARGET_FEEDBACK
+    INSPECT_TARGET_FEEDBACK,
+    { reason: "inspect_target" }
   )
 }
 
@@ -440,7 +459,8 @@ const normalizeDecisionArguments = (
     )
       throw new AgentDecisionFormatError(
         "The agent decision references a stale snapshot",
-        STALE_FEEDBACK
+        STALE_FEEDBACK,
+        { reason: "stale_snapshot" }
       )
     const command: Record<string, unknown> = {
       type: record.type,
@@ -493,7 +513,8 @@ const assertGroundedDecision = (
   ) {
     throw new AgentDecisionFormatError(
       "The agent decision references a stale snapshot",
-      STALE_FEEDBACK
+      STALE_FEEDBACK,
+      { reason: "stale_snapshot" }
     )
   }
   /**
@@ -518,6 +539,8 @@ export interface AgentDecisionParseOptions {
   screenshot?: boolean
   /** Whether the model was offered `look`, and if not, why. */
   visual?: AgentVisualAccess
+  /** Whether the answer carried prose, so a missing call can be named as such. */
+  answeredWithText?: boolean
 }
 
 /** Accept exactly one native tool call and no provider-specific response shape. */
@@ -529,14 +552,32 @@ export const parseAgentDecisionToolCalls = (
   if (calls.length !== 1) {
     throw new AgentDecisionFormatError(
       `Expected one agent decision, received ${calls.length}`,
-      SHAPE_FEEDBACK
+      calls.length === 0 && options.answeredWithText
+        ? TEXT_INSTEAD_OF_TOOL_FEEDBACK
+        : SHAPE_FEEDBACK,
+      {
+        reason:
+          calls.length > 1
+            ? "multiple_tool_calls"
+            : options.answeredWithText
+              ? "text_instead_of_tool"
+              : "no_tool_call"
+      }
     )
   }
   const call = calls[0]
   if (call.name !== AGENT_DECISION_TOOL_NAME) {
     throw new AgentDecisionFormatError(
       "The model called an unknown agent tool",
-      SHAPE_FEEDBACK
+      SHAPE_FEEDBACK,
+      { reason: "unknown_tool" }
+    )
+  }
+  if (call.argumentsInvalid) {
+    throw new AgentDecisionFormatError(
+      "The agent decision arguments were not a JSON object",
+      ARGUMENTS_NOT_JSON_FEEDBACK,
+      { reason: "arguments_not_json" }
     )
   }
   const normalized = normalizeDecisionArguments(call.arguments, observation)
@@ -574,7 +615,8 @@ export const parseAgentDecisionToolCalls = (
     })
     throw new AgentDecisionFormatError(
       "The model returned an invalid decision",
-      invalidFieldsFeedback(parsed.error.issues, normalized)
+      invalidFieldsFeedback(parsed.error.issues, normalized),
+      { reason: "invalid_fields" }
     )
   }
   return assertGroundedDecision(parsed.data, observation)

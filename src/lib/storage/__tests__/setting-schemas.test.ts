@@ -61,6 +61,42 @@ describe("structured setting schemas", () => {
     ).toBe(false)
   })
 
+  it("normalizes selection action settings in content extraction config", () => {
+    const parsed = ContentExtractionConfigSchema.parse({
+      selectionActions: [
+        { id: "summarize", enabled: true, label: "TL;DR" },
+        {
+          id: "user:formal",
+          enabled: false,
+          label: "Formal",
+          instruction: "Rewrite formally."
+        }
+      ]
+    })
+    expect(parsed.selectionActions).toEqual([
+      { id: "summarize", enabled: true, label: "TL;DR" },
+      {
+        id: "user:formal",
+        enabled: false,
+        label: "Formal",
+        instruction: "Rewrite formally."
+      }
+    ])
+  })
+
+  it("rejects malformed selection action settings", () => {
+    expect(
+      ContentExtractionConfigSchema.safeParse({
+        selectionActions: [{ id: "user:missing-instruction", enabled: true }]
+      }).success
+    ).toBe(false)
+    expect(
+      ContentExtractionConfigSchema.safeParse({
+        selectionActions: [{ id: "bad id", enabled: true }]
+      }).success
+    ).toBe(false)
+  })
+
   it("normalizes partial embedding config", () => {
     expect(EmbeddingConfigSchema.parse({ batchSize: 9 })).toEqual({
       ...DEFAULT_EMBEDDING_CONFIG,

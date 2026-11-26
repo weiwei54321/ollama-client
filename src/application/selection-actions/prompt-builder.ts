@@ -12,7 +12,12 @@ export const buildSelectionActionPrompt = (
   request: SelectionActionRequest,
   modelSystemPrompt?: string
 ): SelectionActionPrompt => {
-  const action = getSelectionAction(request.actionId)
+  /**
+   * A user-created action has no shipped definition, and an edited built-in
+   * must prompt with the words the user saved, so a definition carried by the
+   * request always wins over the id.
+   */
+  const action = request.action ?? getSelectionAction(request.actionId)
   const customInstruction =
     request.actionId === "custom" ? request.customInstruction?.trim() : ""
   const instruction = customInstruction || action.instruction

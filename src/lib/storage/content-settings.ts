@@ -1,3 +1,4 @@
+import { normalizeSelectionActionSettings } from "@/application/selection-actions/action-registry"
 import {
   DEFAULT_CONTENT_EXTRACTION_CONFIG,
   STORAGE_KEYS
@@ -32,6 +33,12 @@ const parseExtractionOverride = (
 ): Record<string, unknown> | undefined => {
   const parsed: Record<string, unknown> = {}
   for (const [key, field] of Object.entries(value)) {
+    if (key === "selectionActions") {
+      const actions = normalizeSelectionActionSettings(field)
+      if (!actions) return undefined
+      parsed[key] = actions
+      continue
+    }
     let valid: boolean
     if (BOOLEAN_FIELDS.includes(key as (typeof BOOLEAN_FIELDS)[number])) {
       valid = typeof field === "boolean"

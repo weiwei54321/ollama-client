@@ -1,15 +1,21 @@
 import { GripHorizontal, MessageSquare, X } from "lucide-react"
 import type { PointerEvent as ReactPointerEvent } from "react"
 import { useTranslation } from "react-i18next"
+import type { ResolvedSelectionAction } from "@/application/selection-actions/action-registry"
 import {
   type ActionConfig,
   ActionGroup,
-  commandToActionConfig,
   TooltipActionButton
 } from "@/components/actions"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { selectionActionCommand } from "../action-commands"
-import { SELECTION_ACTIONS } from "../actions"
+import {
+  selectionActionIcon,
+  selectionActionPlacement
+} from "../action-commands"
+import {
+  selectionActionLabel,
+  selectionActionShortLabel
+} from "../action-labels"
 import { useSelectionOverlay } from "../selection-overlay-context"
 import type { SelectionActionId } from "../types"
 import { DragHandle } from "./drag-handle"
@@ -29,35 +35,43 @@ export function SelectionToolbar() {
   const { t } = useTranslation()
   const {
     currentAction,
-    enabledActionIds,
+    selectionActions,
     isOpeningChat,
     notice,
     tooltipContainer,
     actions: overlayActions
   } = useSelectionOverlay()
 
-  const actions = SELECTION_ACTIONS.filter((a) =>
-    enabledActionIds.includes(a.id)
-  )
   const orderedActions = (placement: "quick" | "more") =>
-    actions.filter(
-      (action) => selectionActionCommand(action.id).placement === placement
+    selectionActions.filter(
+      (action) => selectionActionPlacement(action.id) === placement
     )
   const quickActions = orderedActions("quick")
   const moreActions = orderedActions("more")
   const quickActionConfigs: ActionConfig[] = quickActions.map((action) =>
-    commandToActionConfig({
-      command: selectionActionCommand(action.id),
-      t,
-      labelKey: selectionActionCommand(action.id).shortLabelKey,
+    actionToConfig(action)
+  )
+  /**
+   * A shipped action's label is translated; a user-created one is shown in the
+   * words the user typed, which is the only text that exists for it.
+   */
+  function actionToConfig(action: ResolvedSelectionAction): ActionConfig {
+    const label = selectionActionLabel(action, t)
+    const shortLabel = selectionActionShortLabel(action, t)
+    return {
+      key: action.id,
+      label: shortLabel,
+      tooltip: label,
+      ariaLabel: shortLabel,
+      icon: selectionActionIcon(action.id),
       variant: action.id === currentAction ? "default" : "ghost",
       size: "icon",
       onPointerDown: keepPageSelection,
       onClick: () => overlayActions.runAction(action.id),
       showLabel: true,
       labelClassName: "sa-label"
-    })
-  )
+    }
+  }
   const toolbarActionConfigs: ActionConfig[] = [
     {
       key: "open-chat",
@@ -119,7 +133,7 @@ export function SelectionToolbar() {
               </option>
               {moreActions.map((action) => (
                 <option key={action.id} value={action.id}>
-                  {t(`selection_button.actions.${action.id}.label`)}
+                  {selectionActionLabel(action, t)}
                 </option>
               ))}
             </select>

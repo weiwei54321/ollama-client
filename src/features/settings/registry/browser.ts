@@ -73,6 +73,22 @@ export const BROWSER_SETTINGS = [
     keywords: ["selection", "minimum", "characters"]
   },
   {
+    id: "selection-actions-list",
+    sectionId: "selection-actions",
+    labelKey: "settings.content_extraction.selection_actions_list.label",
+    descriptionKey:
+      "settings.content_extraction.selection_actions_list.description",
+    level: "power",
+    keywords: ["selection", "actions", "toolbar", "reorder"],
+    aliases: [
+      "custom action",
+      "edit actions",
+      "rename action",
+      "delete action",
+      "action order"
+    ]
+  },
+  {
     id: "scroll-delay",
     sectionId: "content-extraction-timeouts",
     labelKey: "settings.content_extraction.timeout.scroll_delay",

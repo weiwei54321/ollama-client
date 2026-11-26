@@ -341,7 +341,7 @@ export const agentConfirmedRemovalPatch = (
  */
 export const agentForbiddingConstraints = (
   effect: AgentConsequentialSource & {
-    target?: { rowContext?: string; cartLabel?: boolean }
+    target?: AgentSearchTarget & { rowContext?: string; cartLabel?: boolean }
   },
   constraints: readonly AgentTaskConstraint[] | undefined,
   /**
@@ -372,6 +372,16 @@ export const agentForbiddingConstraints = (
     effect.target?.cartLabel === true &&
     agentCartServesPurchase(requirement, plan)
   const withinScope = agentRowRecords(effect.target, records).length === 1
+  /**
+   * A search sent as a GET query changes nothing a scope or a leave-alone
+   * clause protects: it touches no record, so there is no row to prove. "The
+   * weather must come from Google's results" was planned as a scope and
+   * refused the search that would show those results. Only a constraint
+   * that names submission itself still forbids it.
+   */
+  const searchOnly =
+    classes.every((effect) => effect === "submission") &&
+    agentIsQuerySearch(effect.target)
   return constraints.flatMap((constraint) => {
     /**
      * A scope limit ("keep every other invoice") is proven only by the row
@@ -393,7 +403,9 @@ export const agentForbiddingConstraints = (
       !constraint.forbids?.length &&
       records.length > 0
     const unprovenBound =
-      ((constraint.kind === "scope" || leavesOthers) && !withinScope) ||
+      ((constraint.kind === "scope" || leavesOthers) &&
+        !withinScope &&
+        !searchOnly) ||
       (constraint.kind === "limit" && classes.includes("payment"))
     /**
      * A save is only ever recorded to catch its own repeat; it was a routine
@@ -409,6 +421,28 @@ export const agentForbiddingConstraints = (
     return effects.length > 0 ? [{ constraint, effects }] : []
   })
 }
+
+/** What a target says about the form it would submit. */
+export interface AgentSearchTarget {
+  formMethod?: "get" | "post" | "dialog"
+  searchForm?: boolean
+  formHasSensitiveControl?: boolean
+  committingLabel?: boolean
+  sensitive?: boolean
+}
+
+/**
+ * A submission that only asks a question: a GET form the page marks as a
+ * search, with nothing in it but the query, sensitive or committing.
+ */
+export const agentIsQuerySearch = (
+  target: AgentSearchTarget | undefined
+): boolean =>
+  target?.formMethod === "get" &&
+  target.searchForm === true &&
+  target.formHasSensitiveControl !== true &&
+  target.committingLabel !== true &&
+  target.sensitive !== true
 
 /** A change that asks to buy, order or fill a cart, in the user's words. */
 const BUYING_WORDS =

@@ -5,9 +5,8 @@ import {
   ActionGroup,
   TooltipActionButton
 } from "@/components/actions"
-import { SELECTION_ACTIONS } from "../actions"
+import { selectionActionLabel } from "../action-labels"
 import { useSelectionOverlay } from "../selection-overlay-context"
-import type { SelectionActionId } from "../types"
 import { DragHandle } from "./drag-handle"
 
 /**
@@ -18,7 +17,7 @@ export function PanelHeader() {
   const { t } = useTranslation()
   const {
     currentAction,
-    enabledActionIds,
+    selectionActions,
     panelModel,
     panelProviderId,
     availableModels,
@@ -27,9 +26,6 @@ export function PanelHeader() {
     actions
   } = useSelectionOverlay()
 
-  const enabledActions = SELECTION_ACTIONS.filter((a) =>
-    enabledActionIds.includes(a.id)
-  )
   const backAction: ActionConfig[] = [
     {
       key: "back",
@@ -118,12 +114,10 @@ export function PanelHeader() {
           className="sa-action-select"
           aria-label={t("selection_button.panel.action_label")}
           value={currentAction}
-          onChange={(e) =>
-            actions.runAction(e.target.value as SelectionActionId)
-          }>
-          {enabledActions.map((a) => (
-            <option key={a.id} value={a.id}>
-              {t(`selection_button.actions.${a.id}.label`)}
+          onChange={(e) => actions.runAction(e.target.value)}>
+          {selectionActions.map((action) => (
+            <option key={action.id} value={action.id}>
+              {selectionActionLabel(action, t)}
             </option>
           ))}
         </select>

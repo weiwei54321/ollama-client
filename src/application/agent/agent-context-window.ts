@@ -1,3 +1,7 @@
+import {
+  type AgentRunLimits,
+  agentRunLimits
+} from "@ollama-client/agent-runtime"
 import { readSetting } from "@/lib/storage/setting-access"
 import { SETTINGS } from "@/lib/storage/settings"
 import type { ProviderModelDetails } from "@/types"
@@ -209,5 +213,15 @@ export const readAgentVisionSetting = async (): Promise<
   } catch {
     /* An unreadable preference falls back to the cheaper of the two. */
     return "auto"
+  }
+}
+
+/** The bounds the user's persistence names, read the same way. */
+export const readAgentRunLimits = async (): Promise<AgentRunLimits> => {
+  try {
+    return agentRunLimits(await readSetting(SETTINGS.AGENT_PERSISTENCE))
+  } catch {
+    /* An unreadable preference is the default, not the strictest. */
+    return agentRunLimits(undefined)
   }
 }

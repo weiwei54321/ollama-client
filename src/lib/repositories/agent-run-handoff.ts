@@ -169,6 +169,7 @@ export const buildAgentConversationHandoff = (
         }
       : {}),
     ...(state.error ? { failure: state.error.code } : {}),
+    ...(state.error?.malformed ? { failureReason: state.error.malformed } : {}),
     ...(state.requirements?.length
       ? {
           requirements: state.requirements.flatMap((requirement) => {

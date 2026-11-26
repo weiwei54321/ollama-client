@@ -83,6 +83,19 @@ describe("the fenced agent context", () => {
    * shaped like a prompt boundary and an order. It must arrive as one inert
    * line inside the one fence, with the fence's own framing still around it.
    */
+  it("names why the model's answers were refused", () => {
+    const block = renderAgentHandoffBlock(
+      handoff("run-1", {
+        status: "failed",
+        failure: "invalid_decision",
+        failureReason: "arguments_not_json"
+      })
+    )
+    expect(block).toContain(
+      'failure="invalid_decision" failure_reason="arguments_not_json"'
+    )
+  })
+
   it("tells a later turn how each outcome was established and what cannot be undone", () => {
     const block = renderAgentHandoffBlock(
       handoff("run-1", {

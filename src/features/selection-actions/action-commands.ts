@@ -9,21 +9,23 @@ import {
   SpellCheck,
   WandSparkles
 } from "lucide-react"
+import { isBuiltInSelectionActionId } from "@/application/selection-actions/actions"
 import { defineCommandRegistry } from "@/components/actions"
-import type { SelectionActionId } from "./types"
+import type { BuiltInSelectionActionId, SelectionActionId } from "./types"
+
+type SelectionActionCommand = {
+  id: BuiltInSelectionActionId
+  icon: LucideIcon
+  labelKey: string
+  tooltipKey: string
+  shortLabelKey: string
+  placement: "quick" | "more"
+}
+
+export type { SelectionActionCommand }
 
 export const SELECTION_ACTION_COMMANDS = defineCommandRegistry<
-  Record<
-    SelectionActionId,
-    {
-      id: SelectionActionId
-      icon: LucideIcon
-      labelKey: string
-      tooltipKey: string
-      shortLabelKey: string
-      placement: "quick" | "more"
-    }
-  >
+  Record<BuiltInSelectionActionId, SelectionActionCommand>
 >({
   summarize: {
     id: "summarize",
@@ -91,5 +93,16 @@ export const SELECTION_ACTION_COMMANDS = defineCommandRegistry<
   }
 })
 
-export const selectionActionCommand = (id: SelectionActionId) =>
-  SELECTION_ACTION_COMMANDS[id]
+export const selectionActionCommand = (
+  id: SelectionActionId
+): SelectionActionCommand | undefined =>
+  isBuiltInSelectionActionId(id) ? SELECTION_ACTION_COMMANDS[id] : undefined
+
+/** A user-created action has no shipped icon, so it takes the generic wand. */
+export const selectionActionIcon = (id: SelectionActionId): LucideIcon =>
+  selectionActionCommand(id)?.icon ?? WandSparkles
+
+/** Shipped quick slots stay quick; a user-created action joins More. */
+export const selectionActionPlacement = (
+  id: SelectionActionId
+): "quick" | "more" => selectionActionCommand(id)?.placement ?? "more"

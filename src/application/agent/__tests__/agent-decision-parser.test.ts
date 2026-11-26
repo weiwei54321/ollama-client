@@ -866,3 +866,75 @@ describe("optional decision fields", () => {
     }
   })
 })
+
+describe("malformed answers name their reason", () => {
+  const reasonOf = (thunk: () => unknown) => {
+    try {
+      thunk()
+    } catch (error) {
+      expect(error).toBeInstanceOf(AgentDecisionFormatError)
+      return {
+        reason: (error as AgentDecisionFormatError).reason,
+        feedback: (error as AgentDecisionFormatError).feedback ?? ""
+      }
+    }
+    throw new Error("expected a refusal")
+  }
+
+  /**
+   * Unparseable arguments arrive as an empty object. Told which fields were
+   * missing, the model resent the same cut-off answer until the run failed.
+   */
+  it("says the arguments were not JSON rather than listing missing fields", () => {
+    const refused = reasonOf(() =>
+      parseAgentDecisionToolCalls(
+        [{ ...call({}), argumentsInvalid: true }],
+        observation
+      )
+    )
+    expect(refused.reason).toBe("arguments_not_json")
+    expect(refused.feedback).toContain("not one complete JSON object")
+    expect(refused.feedback).not.toContain("invalid fields")
+  })
+
+  it("tells a model that answered in prose that it answered in prose", () => {
+    const refused = reasonOf(() =>
+      parseAgentDecisionToolCalls([], observation, { answeredWithText: true })
+    )
+    expect(refused.reason).toBe("text_instead_of_tool")
+    expect(refused.feedback).toContain("You answered in text")
+  })
+
+  it("separates no call, several calls and an unknown tool", () => {
+    expect(
+      reasonOf(() => parseAgentDecisionToolCalls([], observation)).reason
+    ).toBe("no_tool_call")
+    expect(
+      reasonOf(() =>
+        parseAgentDecisionToolCalls(
+          [
+            call({ type: "scroll", direction: "down" }),
+            { ...call({ type: "scroll", direction: "up" }), id: "call-2" }
+          ],
+          observation
+        )
+      ).reason
+    ).toBe("multiple_tool_calls")
+    expect(
+      reasonOf(() =>
+        parseAgentDecisionToolCalls(
+          [{ ...call({ ref: "e1" }), name: "click" }],
+          observation
+        )
+      ).reason
+    ).toBe("unknown_tool")
+  })
+
+  it("labels a schema mismatch as invalid fields", () => {
+    expect(
+      reasonOf(() =>
+        parseAgentDecisionToolCalls([call({ type: "click" })], observation)
+      ).reason
+    ).toBe("invalid_fields")
+  })
+})

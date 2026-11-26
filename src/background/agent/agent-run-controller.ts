@@ -11,6 +11,7 @@ import {
   evaluateAgentPolicy
 } from "@ollama-client/agent-runtime"
 import type { AgentRunState } from "@ollama-client/contracts"
+import { readAgentRunLimits } from "@/application/agent/agent-context-window"
 import { createProviderAgentModelPort } from "@/application/agent/agent-model-port"
 import { logger } from "@/lib/logger"
 import { readStoredSetting } from "@/lib/storage/setting-access"
@@ -266,7 +267,8 @@ export const buildAgentController: BuildAgentController = (input) => {
 
   const provider = createProviderAgentModelPort({
     allowExperimental: input.allowExperimentalModel,
-    resolveReviewer: (state) => resolveAgentCompletionReviewer(state)
+    resolveReviewer: (state) => resolveAgentCompletionReviewer(state),
+    limits: readAgentRunLimits
   })
   const timeoutMs = input.decisionTimeoutMs ?? DECISION_TIMEOUT_MS
   const model = withDecisionTimeout(provider, timeoutMs)
@@ -281,6 +283,7 @@ export const buildAgentController: BuildAgentController = (input) => {
   return createAgentController({
     trace: traceAgentRun,
     review,
+    limits: readAgentRunLimits,
     ...(adapters.screenshot ? { screenshot: adapters.screenshot } : {}),
     /**
      * Asked by the controller after the model's own `vision`, so a run whose

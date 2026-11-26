@@ -97,6 +97,7 @@
       "command_refused": "El modelo siguió nombrando controles que la página no ofrece: ocultos, fuera de pantalla o ya desaparecidos. Desplácese primero hasta lo que necesita, o pruebe un modelo que lea las páginas con más cuidado.",
       "goal_failed": "El modelo indicó que no puede hacerlo. Pruebe un objetivo más claro u otro modelo.",
       "invalid_decision": "El modelo respondió repetidamente en un formato inutilizable. Un modelo mayor con llamadas a herramientas suele resolverlo.",
+      "plan_unsupported": "El agente no pudo vincular su plan con tus propias palabras, así que no empezó. Reformula la solicitud nombrando claramente cada dato que quieres.",
       "model_unavailable": "No se pudo alcanzar el modelo. Compruebe que el proveedor está activo y vuelva a iniciar.",
       "observation_failed": "No se pudo leer la página. Recárguela, asegúrese de que no sea una página del navegador o de la tienda, e inténtelo de nuevo.",
       "policy_blocked": "La ejecución pidió algo que la política rechaza. Plantee un objetivo que no lo requiera o hágalo usted.",
@@ -215,6 +216,13 @@
         "auto": "Cuando el paso la necesita",
         "always": "En cada paso",
         "never": "Nunca"
+      },
+      "persistence": {
+        "label": "Persistencia",
+        "description": "Cuántos reintentos y rechazos admite una ejecución antes de rendirse o preguntarte. Más intentos ayudan a los modelos que a veces fallan el formato de respuesta, y gastan más pasos en una tarea imposible.",
+        "standard": "Estándar",
+        "patient": "Paciente",
+        "persistent": "Persistente"
       },
       "permission_mode": {
         "label": "Acciones rutinarias",
@@ -1528,8 +1536,26 @@
         "label": "Mostrar una barra de herramientas al seleccionar texto"
       },
       "selection_actions_list": {
-        "description": "Elige qué acciones de texto local aparecen en la barra de herramientas de la página.",
+        "description": "Añade, renombra, reordena o elimina las acciones que ofrece la barra de la página.",
         "label": "Lista de acciones de selección"
+      },
+      "selection_actions_editor": {
+        "enable": "Mostrar en la barra",
+        "label_field": "Nombre",
+        "label_placeholder": "Nombre de la acción",
+        "instruction_field": "Instrucción",
+        "instruction_placeholder": "¿Qué debe hacer el modelo con el texto seleccionado?",
+        "add": "Añadir acción",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "edit": "Editar",
+        "delete": "Eliminar",
+        "move_up": "Subir",
+        "move_down": "Bajar",
+        "restore_defaults": "Restaurar valores",
+        "builtin_badge": "Incluida",
+        "custom_badge": "Personalizada",
+        "empty": "Aún no hay acciones. La que añadas aparecerá al seleccionar texto."
       },
       "selection_actions_min_chars": {
         "description": "Las selecciones más cortas que esto permanecen ocultas.",

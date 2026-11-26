@@ -1,3 +1,8 @@
+import {
+  AGENT_PERSISTENCE_LEVELS,
+  type AgentPersistence,
+  DEFAULT_AGENT_PERSISTENCE
+} from "@ollama-client/agent-runtime"
 import { Bot } from "lucide-react"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -62,6 +67,8 @@ export const AgentSettings = () => {
     SETTINGS.AGENT_CONTEXT_WINDOW
   )
   const [vision, setVision] = useSetting(SETTINGS.AGENT_VISION)
+  const [persistence, setPersistence] = useSetting(SETTINGS.AGENT_PERSISTENCE)
+  const persistenceLevel = persistence ?? DEFAULT_AGENT_PERSISTENCE
   const [permissionMode, setPermissionMode] = useSetting(
     SETTINGS.AGENT_PERMISSION_MODE
   )
@@ -265,6 +272,31 @@ export const AgentSettings = () => {
               {VISION_MODES.map((mode) => (
                 <SelectItem key={mode} value={mode}>
                   {t(`agent.settings.vision.${mode}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsFormField>
+      </SettingsLevelGate>
+
+      <SettingsLevelGate settingId="agent-persistence">
+        <SettingsFormField
+          focusId="agent-persistence"
+          htmlFor="agent-persistence-select"
+          label={t("agent.settings.persistence.label")}
+          description={t("agent.settings.persistence.description")}>
+          <Select
+            value={persistenceLevel}
+            onValueChange={(next) => setPersistence(next as AgentPersistence)}>
+            <SelectTrigger id="agent-persistence-select">
+              <SelectValue>
+                {() => t(`agent.settings.persistence.${persistenceLevel}`)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {AGENT_PERSISTENCE_LEVELS.map((level) => (
+                <SelectItem key={level} value={level}>
+                  {t(`agent.settings.persistence.${level}`)}
                 </SelectItem>
               ))}
             </SelectContent>

@@ -1,6 +1,5 @@
 import { BookOpen, Code, FileText, Sparkles, Target, Zap } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { SELECTION_ACTIONS } from "@/application/selection-actions/actions"
 import { FormGrid, SectionStack } from "@/components/layout"
 import {
   AdvancedSection,
@@ -19,6 +18,7 @@ import {
   TimeoutInputField
 } from "@/features/model/components/content-extraction-fields"
 import { ExcludedUrls } from "@/features/model/components/exclude-urls"
+import { SelectionActionsEditor } from "@/features/model/components/selection-actions-editor"
 import { SiteSpecificOverrides } from "@/features/model/components/site-specific-overrides"
 import { useSetting } from "@/hooks/use-setting"
 import { cn } from "@/lib/class-names"
@@ -347,40 +347,9 @@ const ContentExtractionSettingsForm = ({
           />
         </SettingsFormField>
 
-        <SettingsFormField
-          label={t("settings.content_extraction.selection_actions_list.label")}
-          description={t(
-            "settings.content_extraction.selection_actions_list.description"
-          )}>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {SELECTION_ACTIONS.map((action) => {
-              const enabledIds =
-                config.selectionActionsEnabledIds ??
-                DEFAULT_CONTENT_EXTRACTION_CONFIG.selectionActionsEnabledIds
-              const checked = enabledIds.includes(action.id)
-              return (
-                <label
-                  key={action.id}
-                  className="flex items-center gap-2 rounded-control border border-stroke-control px-3 py-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(event) => {
-                      const next = event.target.checked
-                        ? [...new Set([...enabledIds, action.id])]
-                        : enabledIds.filter((id) => id !== action.id)
-                      onUpdate({
-                        selectionActionsEnabledIds:
-                          next.length > 0 ? next : [SELECTION_ACTIONS[0].id]
-                      })
-                    }}
-                  />
-                  <span>{action.label}</span>
-                </label>
-              )
-            })}
-          </div>
-        </SettingsFormField>
+        <SettingsLevelGate settingId="selection-actions-list">
+          <SelectionActionsEditor config={config} onUpdate={onUpdate} />
+        </SettingsLevelGate>
       </SettingsLevelGate>
 
       <SettingsLevelGate settingId="content-scraper">

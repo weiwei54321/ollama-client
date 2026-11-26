@@ -525,6 +525,7 @@ export class AnthropicProvider implements LLMProvider {
       const toolCalls: ToolCall[] = [...toolBlocks.values()].map(
         (block, index) => {
           let args: Record<string, unknown> = {}
+          let invalid = false
           try {
             const parsed = block.input ? JSON.parse(block.input) : {}
             if (
@@ -533,15 +534,19 @@ export class AnthropicProvider implements LLMProvider {
               !Array.isArray(parsed)
             ) {
               args = parsed as Record<string, unknown>
+            } else {
+              invalid = true
             }
           } catch {
             // Malformed model JSON becomes empty args; registry validation
             // returns a model-visible tool error instead of crashing the turn.
+            invalid = true
           }
           return {
             id: block.id || `${block.name || "tool"}_${index}`,
             name: block.name,
-            arguments: args
+            arguments: args,
+            ...(invalid ? { argumentsInvalid: true as const } : {})
           }
         }
       )
