@@ -1,5 +1,11 @@
 # Contributing
 
+> [!NOTE]
+> This is an unofficial, customization-first fork of
+> [Shishir435/ollama-client](https://github.com/Shishir435/ollama-client), modified
+> with AI coding agents. It is not affiliated with the original author; report
+> problems here, not upstream.
+
 Thanks for considering a contribution. This is a small project and the
 guide below is meant to be practical, not bureaucratic. If anything is
 unclear, open a draft PR or an issue and ask.
@@ -19,12 +25,13 @@ the olc CLI.
 - pnpm **11** (the lockfile and scripts assume pnpm; npm/yarn will not work)
 - At least one provider running locally if you want to exercise the
   chat feature end-to-end. Ollama is the easiest:
-  - <https://www.ollamaclient.in/guides/provider-setup/>
+  - set `OLLAMA_ORIGINS` for the extension, or run `pnpm olc`, which does
+    it for you
 
 ### Install and run
 
 ```bash
-git clone https://github.com/Shishir435/ollama-client.git
+git clone https://github.com/weiwei54321/ollama-client.git
 cd ollama-client
 pnpm install
 pnpm dev                    # Chrome MV3, live reload
@@ -221,9 +228,8 @@ These are real, scoped, valuable for the project right now:
   browser, console logs, repro steps).
 - Reference code by `path:line` rather than only by screenshot when
   possible.
-- For setup questions, the
-  [docs site](https://www.ollamaclient.in/) is usually
-  the right starting point.
+- For setup questions, the README and `AGENTS.md` are the starting point.
+  The official docs site describes the official extension, not this fork.
 
 ### Lint and formatting
 

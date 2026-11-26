@@ -1,5 +1,11 @@
 # Security Policy
 
+> [!NOTE]
+> This is an unofficial, customization-first fork of
+> [Shishir435/ollama-client](https://github.com/Shishir435/ollama-client), modified
+> with AI coding agents. It is not affiliated with the original author; report
+> problems here, not upstream.
+
 ## Supported Versions
 
 Security fixes are prioritized for the latest released version and the current default branch.
@@ -14,9 +20,11 @@ Security fixes are prioritized for the latest released version and the current d
 
 Do not disclose vulnerabilities in public issues.
 
-Report privately via email:
+Report privately through this fork's GitHub security advisories:
 
-- `shishirchaurasiya435@gmail.com`
+- <https://github.com/weiwei54321/ollama-client/security/advisories/new>
+
+Do not report this fork's issues to the original project's maintainer.
 
 Include:
 

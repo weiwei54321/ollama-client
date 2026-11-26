@@ -187,29 +187,12 @@ with that Compose file, then inspect the retained directory before cleanup.
 Remove only the listed OLC config files if they are no longer needed; preserve
 other files and directories because they may contain user data.
 
-Nothing is published to a registry. Release bundles can be installed directly.
+Nothing is published to a registry. This fork publishes no release bundles.
 
-Each release publishes `olc.sh`, `olc.ps1`, and a `sha256` for each, so the
-recommended path pins a wrapper to a tag and verifies it before it runs — see
-[installing without piping to a shell](https://www.ollamaclient.in/developers/#install-without-piping-to-a-shell),
-which also covers installing the archive with no wrapper at all.
-
-The site serves the same wrappers at a mutable URL for a quicker, unverified
-install:
-
-```powershell
-# Windows PowerShell
-irm https://ollamaclient.in/olc.ps1 | iex
-```
-
-```bash
-# macOS / Linux
-curl -fsSL https://ollamaclient.in/olc.sh | sh
-```
-
-Both installers download a checksum-verified archive from the project's GitHub
-release. Set `OLC_VERSION` to install a specific tag, or `OLC_INSTALL_DIR` to
-change the destination. Node remains an explicit prerequisite; olc itself and
+In this unofficial fork, run olc from a repository clone (`pnpm olc`) or
+bundle it with `pnpm proxy:bundle` and run `node packages/olc/dist/olc.mjs`.
+The official project's install scripts install the official build, not this
+fork's. Node remains an explicit prerequisite; olc itself and
 its runtime dependency are bundled, so npm is not involved.
 
 To run from a clone instead:
@@ -368,8 +351,7 @@ escalates to a force-kill. Detached logs go to `~/.ollama/olc.log`.
 `--check` remains read-only.
 
 Ollama Client does not require this CLI. Users can set `OLLAMA_ORIGINS` and
-`OLLAMA_HOST` manually by following the
-[provider setup guide](https://www.ollamaclient.in/guides/provider-setup/).
+`OLLAMA_HOST` manually by hand.
 From a repository clone, `tools/setup/ollama-env.sh` remains an optional Bash
 helper for that setup. Installing olc provides stricter ownership checks and
 readiness reporting. Ollama itself is installed separately.

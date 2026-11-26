@@ -15,7 +15,7 @@ Without a clone, download the two files into a new folder instead:
 
 ```bash
 mkdir -p searxng/core-config && cd searxng
-raw=https://raw.githubusercontent.com/Shishir435/ollama-client/main/searxng
+raw=https://raw.githubusercontent.com/weiwei54321/ollama-client/main/searxng
 curl -fsSL "$raw/docker-compose.yml" -o docker-compose.yml
 curl -fsSL "$raw/core-config/settings.yml" -o core-config/settings.yml
 touch .env

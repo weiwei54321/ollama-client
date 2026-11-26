@@ -29,9 +29,9 @@ This Code of Conduct applies to all project spaces, including:
 
 ## Reporting
 
-To report violations, email:
-
-- `shishirchaurasiya435@gmail.com`
+To report violations, contact this fork's maintainer through
+<https://github.com/weiwei54321/ollama-client/issues>, or privately through
+<https://github.com/weiwei54321/ollama-client/security/advisories/new> when the report should not be public.
 
 Please include links, screenshots, timestamps, and any context that helps review.
 
